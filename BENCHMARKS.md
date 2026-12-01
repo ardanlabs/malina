@@ -3,14 +3,14 @@
 Performance numbers for `pkg/sd` against the locally available model bundles.
 Recorded on an Apple M5 Max with
 128 GiB RAM (macOS 27.0.1, darwin/arm64) using the Metal backend from upstream
-stable-diffusion.cpp `master-1122-3b12781` artifact
-`sd-master-3b12781-bin-Darwin-macOS-26.7.2-arm64.zip` (SHA-256
-`efb501ec271393e43b08d25eed37ab26c154134fa495501923a5c17417b8782a`,
-GitHub asset ID 783945796, 39,644,163 bytes).
+stable-diffusion.cpp `master-1171-f93d45b` artifact
+`sd-master-f93d45b-bin-Darwin-macOS-26.7.2-arm64.zip` (SHA-256
+`5a68c9d8b5158d5089fc99b2cd989431ecf3d67b9fa6659d716c6d7abd946c95`,
+GitHub asset ID 818946376, 43,224,837 bytes).
 The Go benchmarks all run against the extracted
 `./lib/libstable-diffusion.dylib` (SHA-256
-`77f9aeaaac78ae5fd428a14bc9851bbce72cd7318a5f2ee4f70ebf179bbad16f`).
-Recorded November 23, 2026, for Malina 1.2.4 using Go 1.27.4, automatic operator selection,
+`4e37b5a6c497c89e396677fd0b2d042ecea3d4807cd6e0d62e4cbf18956835f9`).
+Recorded December 1, 2026, for Malina 1.2.6 using Go 1.27.4, automatic operator selection,
 and Malina's Metal workaround: batched CFG is disabled at context creation.
 
 The Metal batched-CFG workaround is retained from Malina 1.1.8. The earlier
@@ -66,16 +66,16 @@ and digest listed above. All measurements used
 
 | Workload       | Model/bundle  | Shape   | Steps | b.N |         ns/op | s/img |    B/op | allocs/op |
 | -------------- | ------------- | ------- | ----: | --: | ------------: | ----: | ------: | --------: |
-| text-to-image  | sd-1.5        | 512x512 |    20 |   1 | 7,569,664,916 |  7.57 | 806,368 |       326 |
-| text-to-image  | sdxl-base-1.0 | 512x512 |    20 |   1 | 7,205,716,250 |  7.21 | 806,512 |       326 |
-| image-to-image | sd-1.5        | 512x512 |    16 |   1 | 5,957,050,041 |  5.96 | 806,744 |       342 |
+| text-to-image  | sd-1.5        | 512x512 |    20 |   1 | 6,675,336,250 |  6.68 | 806,776 |       325 |
+| text-to-image  | sdxl-base-1.0 | 512x512 |    20 |   1 | 7,289,532,459 |  7.29 | 807,240 |       326 |
+| image-to-image | sd-1.5        | 512x512 |    16 |   1 | 6,757,498,083 |  6.76 | 807,120 |       341 |
 
 Actual benchmark output (`b.N=1`, after one untimed warm-up):
 
 ```text
-BenchmarkGenerateImageSD15-18                  1  7569664916 ns/op  262144 px  7.570 s/img  806368 B/op  326 allocs/op
-BenchmarkGenerateImageSDXL-18                  1  7205716250 ns/op  262144 px  7.206 s/img  806512 B/op  326 allocs/op
-BenchmarkGenerateImageImg2ImgSD15-18            1  5957050041 ns/op  262144 px  5.957 s/img  806744 B/op  342 allocs/op
+BenchmarkGenerateImageSD15-18                  1  6675336250 ns/op  262144 px  6.675 s/img  806776 B/op  325 allocs/op
+BenchmarkGenerateImageSDXL-18                  1  7289532459 ns/op  262144 px  7.290 s/img  807240 B/op  326 allocs/op
+BenchmarkGenerateImageImg2ImgSD15-18            1  6757498083 ns/op  262144 px  6.757 s/img  807120 B/op  341 allocs/op
 ```
 
 All three targets completed without skips. These one-iteration runs do not
@@ -134,11 +134,11 @@ and copied tensors instead of public C parameter structs. These measurements
 therefore include both the native-library and binding changes. The benchmark
 leaves the native seed default (-1, random) unchanged in both versions.
 
-| Workload | Previous s/img | Current s/img | Change, seconds | Time change | B/op, previous → current (delta) | allocs/op, previous → current (delta) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| SD 1.5 text-to-image | 6.577103 | 6.632108 | +0.055004 | +0.84% | 800,144 → 800,400 (+256) | 266 → 308 (+42) |
-| SDXL text-to-image | 7.240571 | 7.211255 | −0.029316 | −0.40% | 800,144 → 800,400 (+256) | 266 → 308 (+42) |
-| SD 1.5 img2img | 5.921618 | 5.968780 | +0.047162 | +0.80% | 800,288 → 800,912 (+624) | 266 → 328 (+62) |
+| Workload             | Previous s/img | Current s/img | Change, seconds | Time change | B/op, previous → current (delta) | allocs/op, previous → current (delta) |
+| -------------------- | -------------: | ------------: | --------------: | ----------: | -------------------------------: | ------------------------------------: |
+| SD 1.5 text-to-image |       6.577103 |      6.632108 |       +0.055004 |      +0.84% |         800,144 → 800,400 (+256) |                       266 → 308 (+42) |
+| SDXL text-to-image   |       7.240571 |      7.211255 |       −0.029316 |      −0.40% |         800,144 → 800,400 (+256) |                       266 → 308 (+42) |
+| SD 1.5 img2img       |       5.921618 |      5.968780 |       +0.047162 |      +0.80% |         800,288 → 800,912 (+624) |                       266 → 328 (+62) |
 
 Percentages use the unrounded baseline ns/op values 6,577,103,166,
 7,240,571,042, and 5,921,617,708, and the then-current ns/op values
@@ -161,11 +161,11 @@ The benchmark source is unchanged. The target executes DGL internally and
 returns DGL source instead of the previous JSON metadata, so the comparison
 includes those native and binding changes, not just sampling performance.
 
-| Workload | Previous s/img | Current s/img | Change, seconds | Time change | B/op, previous → current (delta) | allocs/op, previous → current (delta) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| SD 1.5 text-to-image | 6.632108 | 7.569665 | +0.937557 | +14.14% | 800,400 → 806,368 (+5,968) | 308 → 326 (+18) |
-| SDXL text-to-image | 7.211255 | 7.205716 | −0.005539 | −0.08% | 800,400 → 806,512 (+6,112) | 308 → 326 (+18) |
-| SD 1.5 img2img | 5.968780 | 5.957050 | −0.011729 | −0.20% | 800,912 → 806,744 (+5,832) | 328 → 342 (+14) |
+| Workload             | Previous s/img | Current s/img | Change, seconds | Time change | B/op, previous → current (delta) | allocs/op, previous → current (delta) |
+| -------------------- | -------------: | ------------: | --------------: | ----------: | -------------------------------: | ------------------------------------: |
+| SD 1.5 text-to-image |       6.632108 |      7.569665 |       +0.937557 |     +14.14% |       800,400 → 806,368 (+5,968) |                       308 → 326 (+18) |
+| SDXL text-to-image   |       7.211255 |      7.205716 |       −0.005539 |      −0.08% |       800,400 → 806,512 (+6,112) |                       308 → 326 (+18) |
+| SD 1.5 img2img       |       5.968780 |      5.957050 |       −0.011729 |      −0.20% |       800,912 → 806,744 (+5,832) |                       328 → 342 (+14) |
 
 Percentages use unrounded previous ns/op 6,632,107,542, 7,211,255,292,
 5,968,779,500 and current ns/op 7,569,664,916, 7,205,716,250,
@@ -175,6 +175,42 @@ longer in this sample; SDXL and img2img were nearly unchanged. These are
 single-sample observations, not statistically established regressions or
 speedups. No repeats or outliers were discarded; earlier comparison history
 and its initial/repeated img2img samples are preserved above.
+
+### Malina v1.2.5 baseline → 1.2.6
+
+The baseline is the latest published tag before this work, `v1.2.5`:
+`git show v1.2.5:BENCHMARKS.md`. That tag retains the measurements recorded
+for Malina 1.2.4 on November 23, 2026 with native `master-1122-3b12781`;
+it does not record a separate 1.2.5 rerun. The new 1.2.6 measurements were
+recorded December 1, 2026 with native `master-1171-f93d45b`.
+
+Both use the same Apple M5 Max, 128 GiB RAM, macOS 27.0.1, Go 1.27.4,
+Metal backend, local model bundles, 512x512 output, 20 configured steps
+(16 effective img2img steps), disabled batched CFG, automatic sampler/scheduler,
+native random seed, and one untimed warm-up followed by `BENCHTIME=1x`.
+The benchmark source is unchanged. No deliberate toolchain or configuration
+change was made; native execution and binding changes are included in these
+end-to-end measurements. All three workloads are comparable; none skipped.
+
+| Workload             | Previous s/img | Current s/img | Change, seconds | Time change | B/op, previous → current (delta) | allocs/op, previous → current (delta) |
+| -------------------- | -------------: | ------------: | --------------: | ----------: | -------------------------------: | ------------------------------------: |
+| SD 1.5 text-to-image |       7.569665 |      6.675336 |       −0.894329 |     −11.81% |         806,368 → 806,776 (+408) |                        326 → 325 (−1) |
+| SDXL text-to-image   |       7.205716 |      7.289532 |       +0.083816 |      +1.16% |         806,512 → 807,240 (+728) |                         326 → 326 (0) |
+| SD 1.5 img2img       |       5.957050 |      6.757498 |       +0.800448 |     +13.44% |         806,744 → 807,120 (+376) |                        342 → 341 (−1) |
+
+Percentages are calculated from the unrounded ns/op below and the new raw
+output above. Negative time change is faster; positive is slower. These
+single samples are observations, not statistically established speedups or
+regressions. No repeats or outliers were discarded; all earlier comparisons,
+including both initial/repeated img2img samples, remain above.
+
+Raw baseline output preserved from `v1.2.5`:
+
+```text
+BenchmarkGenerateImageSD15-18                  1  7569664916 ns/op  262144 px  7.570 s/img  806368 B/op  326 allocs/op
+BenchmarkGenerateImageSDXL-18                  1  7205716250 ns/op  262144 px  7.206 s/img  806512 B/op  326 allocs/op
+BenchmarkGenerateImageImg2ImgSD15-18            1  5957050041 ns/op  262144 px  5.957 s/img  806744 B/op  342 allocs/op
+```
 
 ## Benchmark commands
 

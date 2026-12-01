@@ -35,18 +35,26 @@ Sometimes there are breaking changes to stable-diffusion.cpp that require an upd
 
 | stable-diffusion.cpp | malina      | Linux prebuilt requirements                                        |
 | -------------------- | ----------- | ------------------------------------------------------------------ |
+| master-1171-f93d45b  | 1.2.6       | CPU/Vulkan: Ubuntu 26.04 (glibc ≥2.43); ROCm archive: Ubuntu 24.04 |
 | master-1122-3b12781  | 1.2.4-1.2.5 | CPU/Vulkan: Ubuntu 26.04 (glibc ≥2.43); ROCm archive: Ubuntu 24.04 |
 | master-1106-532d2c1  | 1.2.3       | CPU/Vulkan: Ubuntu 26.04 (glibc ≥2.43); ROCm archive: Ubuntu 24.04 |
-| master-1088-32d516c  | 1.2.2       | CPU/Vulkan: Ubuntu 26.04 (glibc ≥2.43); ROCm archive: Ubuntu 24.04 |
 
-Malina 1.2.5 requires the DGL-backed opaque-options/tensor/result C API.
-Its native library is not interchangeable with 1.2.3 or earlier. Upgrade
-Malina and its verified libraries together:
+Malina 1.2.6 requires the tagged-union DGL input ABI in `master-1171-f93d45b`,
+on top of the opaque-options/tensor/result C API. Its native library is not
+interchangeable with 1.2.5 or earlier. Existing public Go signatures and image
+inputs remain supported. Upgrade Malina and its verified libraries together:
 
 ```shell
-$ go install github.com/ardanlabs/malina@v1.2.4
+$ go install github.com/ardanlabs/malina@v1.2.6
 $ malina install -u -lib ./lib
 ```
+
+`sd.RunDGLWithInputs(ctx, source, map[string]any{...})` additionally accepts
+named `sd.SDImage`, `string`, and `[]byte` inputs. Strings are NUL-terminated
+(embedded NUL is rejected); byte slices may contain NUL, so encoded images can
+be passed directly to `image::decode`. Empty strings and byte slices are valid.
+Like `RunDGL`, this executes trusted code with process file permissions, is not
+a sandbox, and returns Go-owned flat tensors rather than structured/byte outputs.
 
 ## Owner Information
 
@@ -128,6 +136,7 @@ do not represent runtime memory requirements.
 | `controlnet-canny-sd1.5`         | Guide image generation with Canny edges                                    |   2.3 GB |
 | `z-image-turbo-controlnet-union` | Guide Z-Image generation with supplied control maps                        |  13.4 GB |
 | `realesrgan-x4-anime`            | Enlarge anime-style images 4×                                              |    18 MB |
+| `kandinsky-imagesr-2.0`          | Diffusion-based 2×/4× super-resolution through custom DGL; MIT              |   8.1 GB |
 | `adetailer-face-yolov8n`         | Detect and refine faces                                                    |   1.6 GB |
 | `animatediff-sd1.5`              | Generate video with AnimateDiff                                            |   2.4 GB |
 | `wan2.2-s2v-14b`                 | Audio-conditioned video generation                                         |  18.4 GB |
@@ -165,6 +174,24 @@ model's 4-step settings), or 20 Euler steps and CFG 6 for Qwen Image 2.1.
 Qwen output dimensions must be divisible by 32, and its dedicated 2.1 VAE
 cannot be replaced with the older Qwen Image VAE. These bundles use the existing
 generation API; they do not add new embedded DGL workflows or example programs.
+
+`kandinsky-imagesr-2.0` is ungated, opt-in, and pins its transformer and FLUX
+VAE to one immutable upstream revision. Pull it with
+`malina model pull kandinsky-imagesr-2.0`. Use the manifest's `diffusion` and
+`vae` paths as `dit_path` and `vae_path` in the
+[upstream ImageSR DGL workflow](https://github.com/leejet/stable-diffusion.cpp/blob/f93d45bb33bccf15ccfd8df63202b63431c7dc83/docs/dgl/kandinsky_imagesr/upscale.dgl),
+then execute the source through `sd.RunDGL`; configure its input/output paths
+and `upscale_4x` switch. This is not a Real-ESRGAN-style model for
+`NewUpscalerContext` or `GenerateImage`, and no embedded ImageSR workflow is
+provided. The approximately 8.1 GB weights were not available for local
+generation validation during this upgrade.
+
+Other new upstream candidates were reviewed but not curated: MiniMax-H3
+ClipProj variants are experimental, encoder-specific adapters rather than a
+self-contained bundle; pi-H3 audio/video generation needs custom DGL weight
+overrides and a separate audio VAE with no existing bundle role. Both require
+large matching MiniMax-H3 component sets. They remain custom upstream workflows,
+not newly advertised Malina generation bundles.
 
 You can also supply your own `.safetensors` or `.gguf` models and their
 required components through the Go API. Supported families include Stable
