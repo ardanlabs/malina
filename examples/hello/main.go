@@ -12,7 +12,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
 	"path/filepath"
 	"time"
 
@@ -21,10 +20,9 @@ import (
 )
 
 func main() {
+	// Edit these values to customize the example.
 	prompt := "a lovely cat"
-	if len(os.Args) >= 2 {
-		prompt = os.Args[1]
-	}
+	outPath := "hello.png"
 
 	libPath := download.DefaultLibrariesDir()
 	bundleDir := filepath.Join(download.DefaultModelsDir(), "sd-1.5")
@@ -68,7 +66,6 @@ func main() {
 	}
 	elapsed := time.Since(start)
 
-	const outPath = "hello.png"
 	if err := img.SavePNG(outPath); err != nil {
 		log.Fatalf("SavePNG: %v", err)
 	}

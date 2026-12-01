@@ -136,7 +136,7 @@ do not represent runtime memory requirements.
 | `controlnet-canny-sd1.5`         | Guide image generation with Canny edges                                    |   2.3 GB |
 | `z-image-turbo-controlnet-union` | Guide Z-Image generation with supplied control maps                        |  13.4 GB |
 | `realesrgan-x4-anime`            | Enlarge anime-style images 4×                                              |    18 MB |
-| `kandinsky-imagesr-2.0`          | Diffusion-based 2×/4× super-resolution through custom DGL; MIT              |   8.1 GB |
+| `kandinsky-imagesr-2.0`          | Diffusion-based 2×/4× super-resolution with an embedded workflow; MIT      |   8.1 GB |
 | `adetailer-face-yolov8n`         | Detect and refine faces                                                    |   1.6 GB |
 | `animatediff-sd1.5`              | Generate video with AnimateDiff                                            |   2.4 GB |
 | `wan2.2-s2v-14b`                 | Audio-conditioned video generation                                         |  18.4 GB |
@@ -148,14 +148,35 @@ $ malina model list
 $ malina model pull sd-1.5
 ```
 
+Bulk download commands:
+
+| Command | Bundles |
+| --- | --- |
+| `make download-models` | All 9 test fixtures: SD 1.5, SDXL, ControlNet Canny, SDXL ControlNet Union, Real-ESRGAN, ADetailer, AnimateDiff, MOSS HQ editing, and ImageSR |
+| `make download-models-all` | All 16 ungated catalog bundles, including the test fixtures; a large download |
+| `make download-models-gated` | Only the 2 license-gated bundles listed below; requires prior upstream approval and `HF_TOKEN` |
+
+After `make download-models`, `make test` and `make test-race` configure all
+nine fixtures automatically. `make pull-test-assets` installs the native
+libraries as well as these test bundles. The bulk targets reuse existing
+complete downloads.
+
 Bundles are stored under `~/.kronk/malina-models/<bundle>/`. Review the
 license shown by `malina model list` before use. For license-gated bundles,
 accept the upstream Hugging Face terms and set `HF_TOKEN` before downloading.
+
+**License-gated bundles (excluded from both ungated download targets):**
+
+- `flux2-klein-4b` — FLUX Non-Commercial; approximately 5.3 GB.
+- `flux2-klein-9b` — FLUX Non-Commercial; approximately 16 GB.
+
 Download gating and license restrictions are separate: the new
 `flux2-klein-base-4b` and `qwen-image-2.1` bundles are both ungated, but only
 the former is Apache-2.0. Qwen Image 2.1's [Qwen Research license](https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE)
 permits research/evaluation only; commercial use requires a separate license.
-The existing `flux2-klein-9b` model carries non-commercial terms.
+Both gated FLUX bundles carry non-commercial terms. In particular,
+`download-models-all` includes Qwen Image 2.1 but does not grant commercial
+usage rights; review its research/evaluation restriction before use.
 
 Both new bundles pin every component to an immutable Hugging Face revision
 and are opt-in (not included in `make download-models`):
@@ -176,15 +197,11 @@ cannot be replaced with the older Qwen Image VAE. These bundles use the existing
 generation API; they do not add new embedded DGL workflows or example programs.
 
 `kandinsky-imagesr-2.0` is ungated, opt-in, and pins its transformer and FLUX
-VAE to one immutable upstream revision. Pull it with
-`malina model pull kandinsky-imagesr-2.0`. Use the manifest's `diffusion` and
-`vae` paths as `dit_path` and `vae_path` in the
-[upstream ImageSR DGL workflow](https://github.com/leejet/stable-diffusion.cpp/blob/f93d45bb33bccf15ccfd8df63202b63431c7dc83/docs/dgl/kandinsky_imagesr/upscale.dgl),
-then execute the source through `sd.RunDGL`; configure its input/output paths
-and `upscale_4x` switch. This is not a Real-ESRGAN-style model for
-`NewUpscalerContext` or `GenerateImage`, and no embedded ImageSR workflow is
-provided. The approximately 8.1 GB weights were not available for local
-generation validation during this upgrade.
+VAE to one immutable upstream revision. Its embedded workflow and
+`sd.UpscaleKandinskyImage` API provide 2×/4× super-resolution without an external
+DGL script. See the [ImageSR example](examples/kandinsky-imagesr/main.go) below.
+This is a diffusion upscaler, not a Real-ESRGAN-style model for
+`NewUpscalerContext` or `GenerateImage`.
 
 Other new upstream candidates were reviewed but not curated: MiniMax-H3
 ClipProj variants are experimental, encoder-specific adapters rather than a
@@ -218,7 +235,10 @@ upstream archive manually.
 
 There are examples in the [examples/](./examples) directory. They load
 verified libraries and models from Malina's default locations under
-`~/.kronk`. Install the libraries and the required bundle before running:
+`~/.kronk`. Examples take no command-line arguments. Edit the local variables
+in each example's `main` function to change paths, prompts or other settings;
+sampling parameters are assigned directly in the code. Install the libraries
+and the required bundle before running:
 
 ```shell
 $ malina install -u
@@ -243,11 +263,10 @@ $ make example-hello
 $ make example-concurrent
 ```
 
-[IMG2IMG](examples/img2img/main.go) — image-to-image: load a source PNG or JPEG, hand it to stable-diffusion as the starting latent, and let the prompt repaint it. The default chain consumes `hello.png` written by the previous example.
+[IMG2IMG](examples/img2img/main.go) — image-to-image: load a source PNG or JPEG, hand it to stable-diffusion as the starting latent, and let the prompt repaint it. By default it repaints the included `samples/frames/image1.jpg` in oil-painting style.
 
 ```shell
-$ make example-hello       # writes hello.png
-$ make example-img2img     # writes img2img.png in oil-painting style
+$ make example-img2img     # writes img2img.png
 ```
 
 [CONTROLNET](examples/controlnet/main.go) — derive Canny edges from an input image and use them to constrain the generated image's composition.
@@ -264,7 +283,6 @@ ungated); no external DGL file or LoRA prompt tag is needed.
 ```shell
 $ malina model pull moss-image-edit-hq
 $ make example-moss-image-edit
-$ go run ./examples/moss-image-edit -in photo.png -out edited.png -prompt "Make the sky orange."
 ```
 
 The Go API is `sd.EditMOSSImage(ctx, image, params)`, starting with
@@ -277,8 +295,8 @@ are not changed. This wrapper accepts one reference and retains replayable
 source in `GenerationInfo`. It supports the same context-local progress and
 cooperative cancellation as the other bundled workflows. Download size is not runtime RAM.
 
-The large bundle is opt-in, not part of `make download-models`. To run its
-model-backed regression test after downloading:
+This bundle is included in `make download-models` and its test is configured
+by both Make test targets. To run its model-backed regression test directly:
 
 ```shell
 $ MALINA_LIB="$PWD/lib" MALINA_MOSS_EDIT_TEST_DIR="$HOME/.kronk/malina-models/moss-image-edit-hq" go test -count=1 -tags=malina_model_tests ./pkg/sd -run '^TestEditMOSSImage$'
@@ -289,6 +307,41 @@ $ MALINA_LIB="$PWD/lib" MALINA_MOSS_EDIT_TEST_DIR="$HOME/.kronk/malina-models/mo
 ```shell
 $ malina model pull realesrgan-x4-anime
 $ make example-upscale
+```
+
+[KANDINSKY IMAGESR](examples/kandinsky-imagesr/main.go) — enlarge a PNG/JPEG
+2× or 4× with Kandinsky ImageSR 2.0. The workflow is embedded; no DGL editing
+or external script is required.
+
+```shell
+$ malina model pull kandinsky-imagesr-2.0
+$ make example-kandinsky-imagesr
+```
+
+The default example uses the included 512×512 sample and 2× scaling. Edit
+`inPath`, `outPath` and `scale` in its `main` function to use your own image
+or 4× scaling. To use the repository-local verified native install, set
+`libDir := "./lib"` in the example instead of `download.DefaultLibrariesDir()`.
+
+In Go, start with `sd.KandinskyImageSRParamsInit()` (2×), set
+`DiffusionModelPath` and `VAEPath` from the bundle manifest's `diffusion` and
+`vae` roles, and call `sd.UpscaleKandinskyImage(ctx, image, params)`. Set
+`Scale` to 4 for 4× output; other scales are rejected. The context supplies
+execution settings and caches. Inputs are unchanged, and the result owns
+its RGB pixels and replayable `GenerationInfo`.
+
+The workflow uses overlapping 1024×1024 output tiles, one calibrated Euler
+step per tile, and edge padding cropped to the exact requested dimensions.
+Input sizes need not be square or divisible by a tile size. It supports the
+same context-local progress/cancellation as the other embedded workflows.
+The full-resolution float accumulator still must fit the native 1 GiB
+per-tensor limit; download size is not runtime RAM. The 8.1 GB bundle is
+included in `make download-models` and configured by both Make test targets.
+
+After pulling the bundle, run the real-model regression tests explicitly:
+
+```shell
+$ MALINA_LIB="$PWD/lib" MALINA_IMAGESR_TEST_DIR="$HOME/.kronk/malina-models/kandinsky-imagesr-2.0" go test -count=1 -tags=malina_model_tests ./pkg/sd -run '^TestUpscaleKandinskyImage$'
 ```
 
 [ADETAILER](examples/adetailer/main.go) — detect faces with YOLOv8n and refine each detected region with an explicit DGL inpainting program.
@@ -322,7 +375,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
 	"path/filepath"
 	"time"
 
@@ -331,10 +383,9 @@ import (
 )
 
 func main() {
+	// Edit these values to customize the example.
 	prompt := "a lovely cat"
-	if len(os.Args) >= 2 {
-		prompt = os.Args[1]
-	}
+	outPath := "hello.png"
 
 	libPath := download.DefaultLibrariesDir()
 	bundleDir := filepath.Join(download.DefaultModelsDir(), "sd-1.5")
@@ -375,7 +426,6 @@ func main() {
 	}
 	elapsed := time.Since(start)
 
-	const outPath = "hello.png"
 	if err := img.SavePNG(outPath); err != nil {
 		log.Fatalf("SavePNG: %v", err)
 	}
@@ -387,7 +437,7 @@ This example produces the following output:
 
 ```shell
 $ make example-hello
-go run ./examples/hello "a lovely cat"
+go run ./examples/hello
 loading model from /Users/bill/.kronk/malina-models/sd-1.5/v1-5-pruned-emaonly.safetensors ...
 generating image for prompt: a lovely cat
 wrote hello.png (512x512, 3 channels) in 6.842s

@@ -1,6 +1,9 @@
 The DGL workflows in adetailer.dgl, animatediff.dgl and moss-image-edit-hq.dgl are
 adapted from leejet/stable-diffusion.cpp commit 3b12781fac1a22eda27ad0f08d0884ef816f24d7.
 
+The workflow in kandinsky-imagesr.dgl is adapted from
+leejet/stable-diffusion.cpp commit f93d45bb33bccf15ccfd8df63202b63431c7dc83.
+
 MIT License
 
 Copyright (c) 2023 leejet

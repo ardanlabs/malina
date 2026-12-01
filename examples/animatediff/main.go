@@ -8,7 +8,6 @@ package main
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"log"
 	"path/filepath"
@@ -18,9 +17,9 @@ import (
 )
 
 func main() {
-	outPath := flag.String("out", "animatediff.avi", "output AVI path")
-	prompt := flag.String("prompt", "a cat walking through a garden", "video prompt")
-	flag.Parse()
+	// Edit these values to customize the example.
+	outPath := "animatediff.avi"
+	prompt := "a cat walking through a garden"
 
 	bundleDir := filepath.Join(download.DefaultModelsDir(), "animatediff-sd1.5")
 	manifest, err := download.LoadManifest(bundleDir)
@@ -54,16 +53,16 @@ func main() {
 	params := sd.AnimateDiffParamsInit()
 	params.ModelPath = cparams.ModelPath
 	params.MotionModulePath = manifest.Files[string(download.RoleMotionModule)]
-	params.Prompt = *prompt
+	params.Prompt = prompt
 
 	video, err := sd.GenerateAnimateDiff(ctx, params)
 	if err != nil {
 		log.Fatalf("generate video: %v", err)
 	}
 
-	if err := sd.SaveAVI(*outPath, video.Frames, int(video.FPS), 90); err != nil {
+	if err := sd.SaveAVI(outPath, video.Frames, int(video.FPS), 90); err != nil {
 		log.Fatalf("save AVI: %v", err)
 	}
 
-	fmt.Printf("wrote %s (%d frames, %dx%d @ %d fps)\n", *outPath, len(video.Frames), params.Width, params.Height, video.FPS)
+	fmt.Printf("wrote %s (%d frames, %dx%d @ %d fps)\n", outPath, len(video.Frames), params.Width, params.Height, video.FPS)
 }

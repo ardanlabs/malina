@@ -7,24 +7,16 @@
 //
 //	make example-sd-encode
 //
-// The makefile target invokes
-// `go run ./examples/sd-encode -i $(FRAMES_DIR) -fps $(FPS) -secs $(SECS) -o $(OUT)`
-// with defaults FRAMES_DIR=samples/frames, FPS=24, SECS=1, OUT=output.avi.
-// Override any of them on the command line, e.g.:
-//
-//	make example-sd-encode FRAMES_DIR=my/frames FPS=30 SECS=2 OUT=clip.avi
-//
-// To exercise the flags that the makefile does not expose (-w, -h, -fit,
-// -trans, -xfade, -quality), invoke `go run ./examples/sd-encode` directly.
-//
-// Files inside -i are sorted lexicographically; name them with a
+// Edit the variables at the start of main to customize the input directory,
+// output path, timing, sizing, transitions and JPEG quality.
+// Files inside inputDir are sorted lexicographically; name them with a
 // zero-padded index (frame_0001.jpg, frame_0002.jpg, ...) to control order.
 //
 // Frame sizing:
 //
 // AVI requires every frame to share the same width and height. The first
-// image sets the target dimensions unless -w/-h are supplied. When a later
-// image has different dimensions, -fit controls what happens:
+// image sets the target dimensions unless forceW/forceH are nonzero. When a later
+// image has different dimensions, fitMode controls what happens:
 //
 //	letterbox  scale to fit inside target, preserve aspect ratio, fill the
 //	           remaining margins with black (default; no distortion or
@@ -37,19 +29,18 @@
 //
 // Transitions:
 //
-// -trans selects how to move from one image to the next:
+// transMode selects how to move from one image to the next:
 //
-//	crossfade  blend pixels of A and B for -xfade seconds (default)
+//	crossfade  blend pixels of A and B for xfadeSecs seconds (default)
 //	fadeblack  A fades to black, then black fades to B
 //	fadewhite  A fades to white, then white fades to B
 //	wipe       B reveals over A from left to right
 //	cut        abrupt change (no transition frames)
-//	kenburns   ignore -trans transitions; instead apply a slow zoom-in to
+//	kenburns   instead of transitions, apply a slow zoom-in to
 //	           each held image so the slideshow has motion
 package main
 
 import (
-	"flag"
 	"fmt"
 	"image"
 	"image/color"
@@ -80,44 +71,37 @@ const (
 )
 
 func main() {
+	// Edit these values to customize the example.
 	var (
-		inputDir = flag.String("i", "", "directory containing the source PNG/JPEG frames")
-		outPath  = flag.String("o", "output.avi", "output AVI file path")
-		fps      = flag.Int("fps", 24, "frames per second")
-		quality  = flag.Int("quality", 90, "JPEG quality (1-100)")
-		forceW   = flag.Int("w", 0, "force output width in pixels (0 = use first frame's width)")
-		forceH   = flag.Int("h", 0, "force output height in pixels (0 = use first frame's height)")
-		fitMode  = flag.String("fit", fitLetterbox,
-			"how to handle frames whose dimensions differ from the target: letterbox|crop|stretch|skip")
-		holdSecs = flag.Float64("secs", 2,
-			"hold each image for this many seconds (excluding transition time)")
-		transMode = flag.String("trans", transCrossfade,
-			"transition between images: crossfade|fadeblack|fadewhite|wipe|cut|kenburns")
-		xfadeSecs = flag.Float64("xfade", 0.5,
-			"transition duration in seconds (ignored for cut and kenburns)")
+		inputDir  = "samples/frames"
+		outPath   = "output.avi"
+		fps       = 24
+		quality   = 90 // JPEG quality (1–100).
+		forceW    = 0  // Zero uses the first frame's width.
+		forceH    = 0  // Zero uses the first frame's height.
+		fitMode   = fitLetterbox
+		holdSecs  = 1.0 // Hold each image, excluding transition time.
+		transMode = transCrossfade
+		xfadeSecs = 0.5 // Transition duration; ignored for cut and Ken Burns.
 	)
-	flag.Parse()
 
-	if *inputDir == "" {
-		log.Fatal("missing -i <frames directory>")
-	}
-	switch *fitMode {
+	switch fitMode {
 	case fitLetterbox, fitCrop, fitStretch, fitSkip:
 	default:
-		log.Fatalf("invalid -fit %q (want letterbox|crop|stretch|skip)", *fitMode)
+		log.Fatalf("invalid fitMode %q (want letterbox|crop|stretch|skip)", fitMode)
 	}
-	switch *transMode {
+	switch transMode {
 	case transCrossfade, transFadeBlack, transFadeWhite, transWipe, transCut, transKenBurns:
 	default:
-		log.Fatalf("invalid -trans %q (want crossfade|fadeblack|fadewhite|wipe|cut|kenburns)", *transMode)
+		log.Fatalf("invalid transMode %q (want crossfade|fadeblack|fadewhite|wipe|cut|kenburns)", transMode)
 	}
 
-	paths, err := listImages(*inputDir)
+	paths, err := listImages(inputDir)
 	if err != nil {
 		log.Fatal(err)
 	}
 	if len(paths) == 0 {
-		log.Fatalf("no .png/.jpg/.jpeg files found in %s", *inputDir)
+		log.Fatalf("no .png/.jpg/.jpeg files found in %s", inputDir)
 	}
 
 	// Load every source image once. Originals are kept (not the resized
@@ -132,17 +116,17 @@ func main() {
 		}
 
 		if i == 0 {
-			targetW = *forceW
+			targetW = forceW
 			if targetW == 0 {
 				targetW = img.Bounds().Dx()
 			}
-			targetH = *forceH
+			targetH = forceH
 			if targetH == 0 {
 				targetH = img.Bounds().Dy()
 			}
 		}
 
-		if *fitMode == fitSkip {
+		if fitMode == fitSkip {
 			if img.Bounds().Dx() != targetW || img.Bounds().Dy() != targetH {
 				fmt.Printf("skipping %s (%dx%d != %dx%d)\n",
 					filepath.Base(p), img.Bounds().Dx(), img.Bounds().Dy(), targetW, targetH)
@@ -157,14 +141,14 @@ func main() {
 		log.Fatalf("no frames left to encode (skipped %d)", skipped)
 	}
 
-	holdFrames := max(round(*holdSecs*float64(*fps)), 1)
-	transFrames := max(round(*xfadeSecs*float64(*fps)), 0)
+	holdFrames := max(round(holdSecs*float64(fps)), 1)
+	transFrames := max(round(xfadeSecs*float64(fps)), 0)
 
 	var frames []sd.SDImage
-	if *transMode == transKenBurns {
+	if transMode == transKenBurns {
 		frames = buildKenBurns(srcs, targetW, targetH, holdFrames)
 	} else {
-		// Pre-render each source to a target-sized RGBA according to -fit
+		// Pre-render each source to a target-sized RGBA according to fitMode
 		// so transitions operate on identically-sized pixel buffers.
 		fitted := make([]*image.RGBA, len(srcs))
 		for i, s := range srcs {
@@ -177,19 +161,19 @@ func main() {
 			}
 			if sw != targetW || sh != targetH {
 				fmt.Printf("%s %s from %dx%d -> %dx%d\n",
-					*fitMode, filepath.Base(paths[i]), sw, sh, targetW, targetH)
+					fitMode, filepath.Base(paths[i]), sw, sh, targetW, targetH)
 			}
-			fitted[i] = fitFrame(s, targetW, targetH, *fitMode)
+			fitted[i] = fitFrame(s, targetW, targetH, fitMode)
 		}
-		frames = buildTransitions(fitted, holdFrames, transFrames, *transMode)
+		frames = buildTransitions(fitted, holdFrames, transFrames, transMode)
 	}
 
-	if err := sd.SaveAVI(*outPath, frames, *fps, *quality); err != nil {
+	if err := sd.SaveAVI(outPath, frames, fps, quality); err != nil {
 		log.Fatalf("save AVI: %v", err)
 	}
 
 	fmt.Printf("wrote %s (%d frames, %dx%d @ %d fps; %d skipped; trans=%s)\n",
-		*outPath, len(frames), targetW, targetH, *fps, skipped, *transMode)
+		outPath, len(frames), targetW, targetH, fps, skipped, transMode)
 }
 
 // =============================================================================

@@ -95,7 +95,7 @@ jobs:
         run: go test -count=1 -race ./...
 
       - name: Run sd-encode example
-        run: go run ./examples/sd-encode -i samples/frames -fps 24 -secs 1 -o /tmp/out.avi
+        run: go run ./examples/sd-encode
 
   model-test:
     name: Model / ${{ matrix.name }}

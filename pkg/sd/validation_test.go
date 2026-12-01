@@ -22,6 +22,10 @@ func TestContextAPIsRejectNilContext(t *testing.T) {
 		{"GenerateAnimateDiff", func() error { _, err := GenerateAnimateDiff(0, AnimateDiffParamsInit()); return err }},
 		{"RefineFaces", func() error { _, err := RefineFaces(0, testMarshalImage(1), FaceRefinementParamsInit()); return err }},
 		{"EditMOSSImage", func() error { _, err := EditMOSSImage(0, testMarshalImage(1), MOSSImageEditParamsInit()); return err }},
+		{"UpscaleKandinskyImage", func() error {
+			_, err := UpscaleKandinskyImage(0, testMarshalImage(1), KandinskyImageSRParamsInit())
+			return err
+		}},
 		{"GetUpscaleFactor", func() error { _, err := GetUpscaleFactor(0); return err }},
 		{"Upscale", func() error { _, err := Upscale(0, testMarshalImage(1), 2); return err }},
 		{"ADetailImage ADetailer", func() error {
@@ -59,6 +63,26 @@ func TestImageAPIsRejectEmptyInput(t *testing.T) {
 	}
 	if _, err := EditMOSSImage(1, SDImage{}, MOSSImageEditParamsInit()); err == nil {
 		t.Fatal("EditMOSSImage empty input: got nil error")
+	}
+}
+
+func TestKandinskyImageSRValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		image  SDImage
+		params KandinskyImageSRParams
+	}{
+		{"empty image", SDImage{}, KandinskyImageSRParams{DiffusionModelPath: "model", VAEPath: "vae", Scale: 2}},
+		{"missing model", testMarshalImage(1), KandinskyImageSRParams{VAEPath: "vae", Scale: 2}},
+		{"missing VAE", testMarshalImage(1), KandinskyImageSRParams{DiffusionModelPath: "model", Scale: 2}},
+		{"zero scale", testMarshalImage(1), KandinskyImageSRParams{DiffusionModelPath: "model", VAEPath: "vae"}},
+		{"unsupported scale", testMarshalImage(1), KandinskyImageSRParams{DiffusionModelPath: "model", VAEPath: "vae", Scale: 3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := UpscaleKandinskyImage(1, tc.image, tc.params); err == nil {
+				t.Fatal("invalid request: got nil error")
+			}
+		})
 	}
 }
 

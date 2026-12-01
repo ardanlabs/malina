@@ -110,7 +110,7 @@ func Catalog() []Bundle {
 		},
 		{
 			Name:        "kandinsky-imagesr-2.0",
-			Description: "Kandinsky ImageSR 2.0 — diffusion-based 2x/4x super-resolution through custom DGL, not NewUpscalerContext. Transformer and FLUX VAE (~8.1 GB total).",
+			Description: "Kandinsky ImageSR 2.0 — diffusion-based 2x/4x super-resolution with UpscaleKandinskyImage and an embedded workflow. Transformer and FLUX VAE (~8.1 GB total).",
 			License:     "MIT",
 			Files: []BundleFile{
 				{

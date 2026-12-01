@@ -326,6 +326,94 @@ func TestEditMOSSImage(t *testing.T) {
 	}
 }
 
+func TestUpscaleKandinskyImage(t *testing.T) {
+	testSetup(t)
+	bundleDir := testEnvBundleDir(t, "MALINA_IMAGESR_TEST_DIR")
+	manifest, err := download.LoadManifest(bundleDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name          string
+		scale         int32
+		width, height int
+	}{
+		{"2x padded", 2, 37, 23},
+		{"4x overlapping tiles", 4, 273, 129},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, err := NewContext(ContextParamsInit())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { FreeContext(ctx) }()
+			params := KandinskyImageSRParamsInit()
+			params.DiffusionModelPath = manifest.Files[string(download.RoleDiffusion)]
+			params.VAEPath = manifest.Files[string(download.RoleVAE)]
+			params.Scale = tc.scale
+			input := makeGradient(tc.width, tc.height, 37)
+			before := append([]byte(nil), input.Data...)
+			image, err := UpscaleKandinskyImage(ctx, input, params)
+			if err != nil {
+				t.Fatal(err)
+			}
+			width, height := uint32(tc.width)*uint32(tc.scale), uint32(tc.height)*uint32(tc.scale)
+			if image.Width != width || image.Height != height || image.Channel != 3 || len(image.Data) != int(width*height*3) {
+				t.Fatalf("upscaled image: got %dx%dx%d, %d bytes, want %dx%dx3", image.Width, image.Height, image.Channel, len(image.Data), width, height)
+			}
+			if !bytes.Equal(input.Data, before) {
+				t.Fatal("ImageSR mutated input pixels")
+			}
+			nearest := make([]byte, len(image.Data))
+			for y := range height {
+				for x := range width {
+					src := ((y/uint32(tc.scale))*uint32(tc.width) + x/uint32(tc.scale)) * 3
+					copy(nearest[(y*width+x)*3:], input.Data[src:src+3])
+				}
+			}
+			if bytes.Equal(image.Data, nearest) {
+				t.Fatal("ImageSR merely resized the input without model refinement")
+			}
+			lo, hi := byte(255), byte(0)
+			for _, value := range image.Data {
+				lo, hi = min(lo, value), max(hi, value)
+			}
+			if int(hi)-int(lo) < 16 {
+				t.Fatalf("ImageSR output is nearly uniform: range %d..%d", lo, hi)
+			}
+			if tc.scale == 2 {
+				outputs, err := RunDGL(ctx, image.GenerationInfo, map[string]SDImage{"image": input})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !bytes.Equal(outputs["result"].Data, image.Data) {
+					t.Fatal("ImageSR source did not reproduce pixels")
+				}
+				for i := range input.Data {
+					input.Data[i] = 255 - input.Data[i]
+				}
+				changed, err := UpscaleKandinskyImage(ctx, input, params)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if bytes.Equal(changed.Data, image.Data) {
+					t.Fatal("ImageSR ignored input pixels")
+				}
+			}
+			FreeContext(ctx)
+			ctx = 0
+			path := filepath.Join(t.TempDir(), "imagesr.png")
+			if err := image.SavePNG(path); err != nil {
+				t.Fatal(err)
+			}
+			roundTrip, err := LoadPNG(path)
+			if err != nil || !bytes.Equal(roundTrip.Data, image.Data) {
+				t.Fatalf("ImageSR PNG round trip after context release: %v", err)
+			}
+		})
+	}
+}
+
 func TestGenerateVideoAnimateDiff(t *testing.T) {
 	testSetup(t)
 	bundleDir := testEnvBundleDir(t, "MALINA_VIDEO_TEST_DIR")

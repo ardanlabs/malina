@@ -208,6 +208,64 @@ func EditMOSSImage(ctx Context, image SDImage, params MOSSImageEditParams) (SDIm
 	return result, nil
 }
 
+// KandinskyImageSRParams configures the bundled Kandinsky ImageSR 2.0 workflow.
+// Supply the bundle's diffusion transformer and matching FLUX VAE paths.
+// Scale must be 2 or 4. Start with KandinskyImageSRParamsInit.
+type KandinskyImageSRParams struct {
+	DiffusionModelPath string
+	VAEPath            string
+	Scale              int32
+}
+
+// KandinskyImageSRParamsInit returns the default 2x super-resolution settings.
+func KandinskyImageSRParamsInit() KandinskyImageSRParams {
+	return KandinskyImageSRParams{Scale: 2}
+}
+
+// UpscaleKandinskyImage enlarges an RGB image using the embedded ImageSR workflow.
+// It applies one calibrated Euler step per overlapping 1024x1024 output tile,
+// blends tile edges and crops padding to exactly Scale times the input size.
+// Input pixels are not mutated; output pixels and GenerationInfo are Go-owned.
+// Like RunDGL, this is synchronous. The context supplies execution settings and
+// caches, not model paths. Native per-tensor memory limits apply to the full
+// output accumulator; tiling does not remove that limit.
+func UpscaleKandinskyImage(ctx Context, image SDImage, params KandinskyImageSRParams) (SDImage, error) {
+	if ctx == 0 {
+		return SDImage{}, errors.New("upscale Kandinsky image: nil context")
+	}
+	if err := validateImage(image); err != nil {
+		return SDImage{}, err
+	}
+	if params.DiffusionModelPath == "" || params.VAEPath == "" {
+		return SDImage{}, errors.New("upscale Kandinsky image: diffusion and VAE paths are required")
+	}
+	var timestep float64
+	switch params.Scale {
+	case 2:
+		timestep = .15
+	case 4:
+		timestep = .244
+	default:
+		return SDImage{}, errors.New("upscale Kandinsky image: scale must be 2 or 4")
+	}
+	workflow, err := workflowFiles.ReadFile("workflows/kandinsky-imagesr.dgl")
+	if err != nil {
+		return SDImage{}, fmt.Errorf("loading Kandinsky ImageSR workflow: %w", err)
+	}
+	source := fmt.Sprintf(string(workflow), strconv.Quote(params.DiffusionModelPath), strconv.Quote(params.VAEPath), params.Scale, timestep)
+	outputs, err := RunDGL(ctx, source, map[string]SDImage{"image": image})
+	if err != nil {
+		return SDImage{}, err
+	}
+	images, err := outputs["result"].Images()
+	if err != nil {
+		return SDImage{}, err
+	}
+	result := images[0]
+	result.GenerationInfo = source
+	return result, nil
+}
+
 func finiteFloat(value float32) bool {
 	return !math.IsNaN(float64(value)) && !math.IsInf(float64(value), 0)
 }
