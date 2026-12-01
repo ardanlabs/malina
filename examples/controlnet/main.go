@@ -7,7 +7,6 @@ package main
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"log"
 	"path/filepath"
@@ -17,15 +16,15 @@ import (
 )
 
 func main() {
-	inPath := flag.String("in", "samples/adetailer-face.png", "source PNG or JPEG used for Canny edges")
-	outPath := flag.String("out", "controlnet.png", "output PNG path")
-	prompt := flag.String("prompt", "a detailed astronaut portrait", "generation prompt")
-	flag.Parse()
+	// Edit these values to customize the example.
+	inPath := "samples/adetailer-face.png"
+	outPath := "controlnet.png"
+	prompt := "a detailed astronaut portrait"
 
 	manifest := loadBundle("controlnet-canny-sd1.5")
 	loadLibraries()
 
-	control, err := sd.LoadImage(*inPath)
+	control, err := sd.LoadImage(inPath)
 	if err != nil {
 		log.Fatalf("load control image: %v", err)
 	}
@@ -51,7 +50,7 @@ func main() {
 	}
 
 	params := sd.ImgGenParamsInit()
-	params.Prompt = *prompt
+	params.Prompt = prompt
 	params.Width = int32(control.Width)
 	params.Height = int32(control.Height)
 	params.ControlImage = control
@@ -62,11 +61,11 @@ func main() {
 		log.Fatalf("generate controlled image: %v", err)
 	}
 
-	if err := image.SavePNG(*outPath); err != nil {
+	if err := image.SavePNG(outPath); err != nil {
 		log.Fatalf("save output: %v", err)
 	}
 
-	fmt.Printf("wrote %s (%dx%d)\n", *outPath, image.Width, image.Height)
+	fmt.Printf("wrote %s (%dx%d)\n", outPath, image.Width, image.Height)
 }
 
 func loadBundle(name string) download.Manifest {

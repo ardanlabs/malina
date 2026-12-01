@@ -61,4 +61,4 @@ jobs:
 
       - name: Run sd-encode example
         shell: bash
-        run: go run ./examples/sd-encode -i samples/frames -fps 24 -secs 1 -o /tmp/out.avi
+        run: go run ./examples/sd-encode

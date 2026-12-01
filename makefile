@@ -8,9 +8,9 @@ MALINA_LIB    ?= $(HOME)/.kronk/malina-libraries/$(GOOS)/$(GOARCH)/$(MALINA_BACK
 MODELS_DIR    ?= $(HOME)/.kronk/malina-models
 
 # -----------------------------------------------------------------------------
-# Bundle downloads. This target invokes `malina model pull` with its default
-# model root, creating one subdirectory and manifest per bundle. License-gated
-# bundles are intentionally excluded.
+# Bundle downloads use `malina model pull` with its default model root,
+# creating one subdirectory and manifest per bundle. The default target
+# downloads every bundle used by the model-backed tests.
 
 download-models:
 	go run . model pull -y sd-1.5
@@ -19,7 +19,28 @@ download-models:
 	go run . model pull -y adetailer-face-yolov8n
 	go run . model pull -y animatediff-sd1.5
 	go run . model pull -y sdxl-base-1.0
+	go run . model pull -y controlnet-union-sdxl
+	go run . model pull -y moss-image-edit-hq
+	go run . model pull -y kandinsky-imagesr-2.0
 
+# All ungated catalog bundles, including the test fixtures above.
+# Large download. Qwen Image 2.1 is research/evaluation-only without a
+# separate commercial license; ungated does not mean unrestricted.
+download-models-all: download-models
+	go run . model pull -y wan2.2-s2v-14b
+	go run . model pull -y llada-image-turbo
+	go run . model pull -y z-image-turbo
+	go run . model pull -y moss-image-sft
+	go run . model pull -y z-image-turbo-controlnet-union
+	go run . model pull -y qwen-image-2.1
+	go run . model pull -y flux2-klein-base-4b
+
+# License-gated bundles are separate and never downloaded by the targets above.
+# Accept the upstream Hugging Face terms and set HF_TOKEN first.
+# Both bundles carry FLUX Non-Commercial terms.
+download-models-gated:
+	go run . model pull -y flux2-klein-4b
+	go run . model pull -y flux2-klein-9b
 
 clean-stable-diffusion.cpp:
 	rm -rf $(MALINA_LIB)/*
@@ -70,10 +91,7 @@ diff:
 # Default the per-bundle test env vars to the layout `malina model pull`
 # writes under $(MODELS_DIR). When a contributor has downloaded the bundles
 # via `make download-models`, `make test` exercises every per-bundle model test
-# in pkg/sd except the optional SDXL Union task test. To enable it, run
-# `go run . model pull -y controlnet-union-sdxl` and export
-# MALINA_CONTROLNET_UNION_TEST_MODEL=$(MODELS_DIR)/controlnet-union-sdxl/diffusion_pytorch_model.safetensors.
-# This uses MALINA_SDXL_TEST_MODEL for the base SDXL checkpoint.
+# in pkg/sd, including SDXL Union, MOSS HQ and ImageSR.
 # A test skips when its environment variable is unset, but fails
 # when a configured file or directory is missing so CI cannot silently pass
 # without the requested fixture.
@@ -83,6 +101,9 @@ MALINA_CONTROLNET_TEST_DIR ?= $(MODELS_DIR)/controlnet-canny-sd1.5
 MALINA_UPSCALER_TEST_DIR   ?= $(MODELS_DIR)/realesrgan-x4-anime
 MALINA_ADETAILER_TEST_DIR  ?= $(MODELS_DIR)/adetailer-face-yolov8n
 MALINA_VIDEO_TEST_DIR      ?= $(MODELS_DIR)/animatediff-sd1.5
+MALINA_CONTROLNET_UNION_TEST_MODEL ?= $(MODELS_DIR)/controlnet-union-sdxl/diffusion_pytorch_model.safetensors
+MALINA_MOSS_EDIT_TEST_DIR  ?= $(MODELS_DIR)/moss-image-edit-hq
+MALINA_IMAGESR_TEST_DIR    ?= $(MODELS_DIR)/kandinsky-imagesr-2.0
 
 test-only:
 	export MALINA_LIB=$(abspath $(MALINA_LIB)) && \
@@ -92,6 +113,9 @@ test-only:
 	export MALINA_UPSCALER_TEST_DIR=$(abspath $(MALINA_UPSCALER_TEST_DIR)) && \
 	export MALINA_ADETAILER_TEST_DIR=$(abspath $(MALINA_ADETAILER_TEST_DIR)) && \
 	export MALINA_VIDEO_TEST_DIR=$(abspath $(MALINA_VIDEO_TEST_DIR)) && \
+	export MALINA_CONTROLNET_UNION_TEST_MODEL=$(abspath $(MALINA_CONTROLNET_UNION_TEST_MODEL)) && \
+	export MALINA_MOSS_EDIT_TEST_DIR=$(abspath $(MALINA_MOSS_EDIT_TEST_DIR)) && \
+	export MALINA_IMAGESR_TEST_DIR=$(abspath $(MALINA_IMAGESR_TEST_DIR)) && \
 	go test -count=1 -tags=malina_model_tests ./...
 
 # test-race re-runs the suite under the race detector. The FFI helpers are
@@ -106,6 +130,9 @@ test-race:
 	export MALINA_UPSCALER_TEST_DIR=$(abspath $(MALINA_UPSCALER_TEST_DIR)) && \
 	export MALINA_ADETAILER_TEST_DIR=$(abspath $(MALINA_ADETAILER_TEST_DIR)) && \
 	export MALINA_VIDEO_TEST_DIR=$(abspath $(MALINA_VIDEO_TEST_DIR)) && \
+	export MALINA_CONTROLNET_UNION_TEST_MODEL=$(abspath $(MALINA_CONTROLNET_UNION_TEST_MODEL)) && \
+	export MALINA_MOSS_EDIT_TEST_DIR=$(abspath $(MALINA_MOSS_EDIT_TEST_DIR)) && \
+	export MALINA_IMAGESR_TEST_DIR=$(abspath $(MALINA_IMAGESR_TEST_DIR)) && \
 	go test -count=1 -race -tags=malina_model_tests ./...
 
 test: download-stable-diffusion.cpp test-only lint vuln-check diff
@@ -296,39 +323,23 @@ report: report-sd-1.5 report-sdxl report-img2img-sd-1.5
 
 # -----------------------------------------------------------------------------
 # Example runners use Malina's default library and model locations directly.
+# Edit the variables in each example's main.go to customize its settings.
 
 example-system:
 	go run ./examples/system
 
 # example-hello requires the default sd-1.5 bundle.
 example-hello:
-	go run ./examples/hello "a lovely cat"
+	go run ./examples/hello
 
 # example-concurrent measures serial and concurrent generation using two
 # independent native contexts. Each context loads its own model weights.
 example-concurrent:
 	go run ./examples/concurrent
 
-# example-img2img requires the sd-1.5 bundle and a source PNG. By default
-# it consumes hello.png produced by `make example-hello`, so the natural
-# flow is:
-#
-#   make example-hello                       # writes hello.png
-#   make example-img2img                     # rewrites hello.png in oil-painting style
-#
-# Override IMG2IMG_IN / IMG2IMG_PROMPT / IMG2IMG_STRENGTH to point at your
-# own source image and steer the result. Strength runs 0..1; lower values
-# preserve more of the source.
-IMG2IMG_IN       ?= samples/frames/image1.jpg
-IMG2IMG_OUT      ?= img2img.png
-IMG2IMG_PROMPT   ?= produce an oil painting of the fields you see in the provided image.
-IMG2IMG_STRENGTH ?= 0.6
+# example-img2img repaints samples/frames/image1.jpg using the sd-1.5 bundle.
 example-img2img:
-	go run ./examples/img2img \
-	    -in $(IMG2IMG_IN) \
-	    -out $(IMG2IMG_OUT) \
-	    -prompt "$(IMG2IMG_PROMPT)" \
-	    -strength $(IMG2IMG_STRENGTH)
+	go run ./examples/img2img
 
 # Advanced examples each use the smallest catalog bundle for that feature.
 example-controlnet:
@@ -343,16 +354,15 @@ example-adetailer:
 example-animatediff:
 	go run ./examples/animatediff
 
-# Opt-in: the MOSS editing bundle is ~10.8 GB, so it is not in download-models.
+# Requires the MOSS editing bundle (~10.8 GB), included in download-models.
 example-moss-image-edit:
-	go run ./examples/moss-image-edit -lib $(MALINA_LIB)
+	go run ./examples/moss-image-edit
+
+# Requires kandinsky-imagesr-2.0, included in download-models.
+example-kandinsky-imagesr:
+	go run ./examples/kandinsky-imagesr
 
 # example-sd-encode demonstrates encoding a directory of PNG frames into a
-# Motion-JPEG AVI. No model is loaded; this is a pure-Go encoder. Override
-# FRAMES_DIR / FPS / OUT to point at your own frames.
-FRAMES_DIR ?= samples/frames
-FPS        ?= 24
-SECS       ?= 1
-OUT        ?= output.avi
+# Motion-JPEG AVI. No model is loaded; this is a pure-Go encoder.
 example-sd-encode:
-	go run ./examples/sd-encode -i $(FRAMES_DIR) -fps $(FPS) -secs $(SECS) -o $(OUT)
+	go run ./examples/sd-encode

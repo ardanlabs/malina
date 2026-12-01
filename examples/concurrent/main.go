@@ -11,7 +11,6 @@ package main
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"log"
 	"os"
@@ -30,14 +29,14 @@ type generation struct {
 }
 
 func main() {
-	workers := flag.Int("workers", 2, "number of independent native contexts")
-	steps := flag.Int("steps", 10, "sampling steps per measured image")
-	size := flag.Int("size", 512, "square output dimension")
-	prompt := flag.String("prompt", "two red sailboats crossing a calm mountain lake at sunrise", "generation prompt")
-	output := flag.String("output", "concurrent-output", "output directory")
-	flag.Parse()
+	// Edit these values to customize the example.
+	workers := 2 // Each worker loads an independent native context and model.
+	steps := int32(10)
+	size := int32(512)
+	prompt := "two red sailboats crossing a calm mountain lake at sunrise"
+	output := "concurrent-output"
 
-	if *workers < 2 {
+	if workers < 2 {
 		log.Fatal("workers must be at least 2 to test concurrency")
 	}
 
@@ -63,8 +62,8 @@ func main() {
 		log.Fatalf("sd.Init: %v", err)
 	}
 
-	fmt.Printf("loading %d independent contexts (model memory scales with this count)\n", *workers)
-	contexts := make([]sd.Context, *workers)
+	fmt.Printf("loading %d independent contexts (model memory scales with this count)\n", workers)
+	contexts := make([]sd.Context, workers)
 	for i := range contexts {
 		params := sd.ContextParamsInit()
 		params.ModelPath = modelPath
@@ -80,7 +79,7 @@ func main() {
 	}
 
 	warmParams := sd.ImgGenParamsInit()
-	warmParams.Prompt = *prompt
+	warmParams.Prompt = prompt
 	warmParams.Width = 64
 	warmParams.Height = 64
 	warmParams.Steps = 1
@@ -93,21 +92,21 @@ func main() {
 	}
 
 	params := sd.ImgGenParamsInit()
-	params.Prompt = *prompt
-	params.Width = int32(*size)
-	params.Height = int32(*size)
-	params.Steps = int32(*steps)
+	params.Prompt = prompt
+	params.Width = size
+	params.Height = size
+	params.Steps = steps
 	params.Seed = 42
 
 	serial, serialWall := runBatch(contexts, params, false)
 
 	parallel, parallelWall := runBatch(contexts, params, true)
-	if err := os.MkdirAll(*output, 0o755); err != nil {
+	if err := os.MkdirAll(output, 0o755); err != nil {
 		log.Fatalf("create output directory: %v", err)
 	}
 
-	writeResults(*output, "serial", serial)
-	writeResults(*output, "parallel", parallel)
+	writeResults(output, "serial", serial)
+	writeResults(output, "parallel", parallel)
 
 	fmt.Printf("\nserial wall time:   %s\n", serialWall.Round(time.Millisecond))
 

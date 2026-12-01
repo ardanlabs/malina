@@ -25,7 +25,8 @@ func TestLiveStructLayouts(t *testing.T) {
 		{"lora size", unsafe.Sizeof(cLora{}), 16}, {"lora multiplier", unsafe.Offsetof(cLora{}.Multiplier), 4}, {"lora path", unsafe.Offsetof(cLora{}.Path), 8},
 		{"progress size", unsafe.Sizeof(cGenerationProgress{}), 48}, {"progress completed", unsafe.Offsetof(cGenerationProgress{}.Completed), 32},
 		{"preview size", unsafe.Sizeof(PreviewInfo{}), 8},
-		{"DGL input size", unsafe.Sizeof(cDGLInput{}), 16}, {"DGL input tensor", unsafe.Offsetof(cDGLInput{}.Tensor), 8},
+		{"DGL input size", unsafe.Sizeof(cDGLInput{}), 32}, {"DGL input kind", unsafe.Offsetof(cDGLInput{}.Kind), 8},
+		{"DGL input value", unsafe.Offsetof(cDGLInput{}.Value), 16}, {"DGL input bytes size", unsafe.Offsetof(cDGLInput{}.Size), 24},
 	} {
 		if tc.got != tc.want {
 			t.Errorf("%s: got %d, want %d", tc.name, tc.got, tc.want)
@@ -165,6 +166,64 @@ func TestRunDGL(t *testing.T) {
 	}
 	if metadata, err := GenerationMetadata("fn main() { return 7 }"); err != nil || metadata != "{}" {
 		t.Errorf("non-image metadata: got %q, %v", metadata, err)
+	}
+}
+
+func TestRunDGLWithInputs(t *testing.T) {
+	testSetup(t)
+	ctx, err := NewContext(ContextParamsInit())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer FreeContext(ctx)
+	input := makeGradient(17, 11, 37)
+	path := filepath.Join(t.TempDir(), "input.png")
+	if err := input.SavePNG(path); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Decode binary media (including NUL bytes) and load the string path.
+	// Mixing input kinds also exercises descriptor stride.
+	outputs, err := RunDGLWithInputs(ctx, `fn main(data, image, selection) {
+		decoded = image::decode(data, channels=3)
+		return {decoded=tensor::crop(decoded, axes=[1,2], start=[3,2], size=[5,4]), original=image, loaded=image::load(selection, channels=3)}
+	}`, map[string]any{"data": data, "image": input, "selection": path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	images, err := outputs["decoded"].Images()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if images[0].Width != 5 || images[0].Height != 4 {
+		t.Fatalf("decoded crop: got %dx%d, want 5x4", images[0].Width, images[0].Height)
+	}
+	for y := range 4 {
+		want := input.Data[((y+2)*17+3)*3 : ((y+2)*17+8)*3]
+		if got := images[0].Data[y*15 : (y+1)*15]; !bytes.Equal(got, want) {
+			t.Fatalf("decoded crop row %d: got %v, want %v", y, got, want)
+		}
+	}
+	if !bytes.Equal(outputs["original"].Data, input.Data) {
+		t.Error("mixed-kind image input changed pixels")
+	}
+	if !bytes.Equal(outputs["loaded"].Data, input.Data) {
+		t.Error("string path did not load the input pixels")
+	}
+	outputs, err = RunDGLWithInputs(ctx, `fn main(text, data) { return 13 }`, map[string]any{"text": "", "data": []byte(nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := outputs["result"]; got.Type != 3 || len(got.Data) != 8 || binary.LittleEndian.Uint64(got.Data) != 13 {
+		t.Errorf("empty inputs: got %+v, want I64 13", got)
+	}
+	for _, value := range []any{"embedded\x00NUL", 42} {
+		if _, err := RunDGLWithInputs(ctx, "fn main(input) { return 7 }", map[string]any{"input": value}); err == nil {
+			t.Errorf("invalid input %q accepted", value)
+		}
 	}
 }
 

@@ -1,11 +1,11 @@
 {
   "version": 1,
   "repository": "leejet/stable-diffusion.cpp",
-  "tag": "master-1122-3b12781",
-  "generated": "2026-11-23T18:33:14.480018Z",
+  "tag": "master-1171-f93d45b",
+  "generated": "2026-12-01T21:09:33.990868Z",
   "assets": {
     "cudart-sd-bin-win-cu12-x64.zip": {
-      "id": 783944663,
+      "id": 818945565,
       "size": 563452046,
       "sha256": "fe20366827d357c00797eebb58244dddab7fd9a348d70090c3871004c320f38d",
       "files": {
@@ -14,20 +14,20 @@
         "cudart64_12.dll": "c2c9a9c22a9bcba90e261825968836787b331038047a26770cffb7a583c28344"
       }
     },
-    "sd-master-3b12781-bin-Darwin-macOS-26.7.2-arm64.zip": {
-      "id": 783945796,
-      "size": 39644163,
-      "sha256": "efb501ec271393e43b08d25eed37ab26c154134fa495501923a5c17417b8782a",
+    "sd-master-f93d45b-bin-Darwin-macOS-26.7.2-arm64.zip": {
+      "id": 818946376,
+      "size": 43224837,
+      "sha256": "5a68c9d8b5158d5089fc99b2cd989431ecf3d67b9fa6659d716c6d7abd946c95",
       "files": {
-        "libstable-diffusion.dylib": "77f9aeaaac78ae5fd428a14bc9851bbce72cd7318a5f2ee4f70ebf179bbad16f"
+        "libstable-diffusion.dylib": "4e37b5a6c497c89e396677fd0b2d042ecea3d4807cd6e0d62e4cbf18956835f9"
       }
     },
-    "sd-master-3b12781-bin-Linux-Ubuntu-24.04-x86_64-rocm-10.1.0.zip": {
-      "id": 783945978,
-      "size": 323481115,
-      "sha256": "844ce812c88e18a38debefec6e6bbe2972237da8217d0b127a8f2b136fdb7b48",
+    "sd-master-f93d45b-bin-Linux-Ubuntu-24.04-x86_64-rocm-10.1.0.zip": {
+      "id": 818946470,
+      "size": 334664981,
+      "sha256": "a15057188999e65b3afcd9726b67508977cf0ec68c16ed3fde632340a96cb30c",
       "files": {
-        "libggml-base.so.1.0.0": "1675f1ec4bbb5b804c73eacb43ad28ad5f5b08afa7c2d039e8c25e8dce00582a",
+        "libggml-base.so.1.0.0": "9fbb3b4829a153c09fd36816402a5f4abf2438aa36976ff68c43fc808252e098",
         "libggml-cpu-alderlake.so": "5ad756e6f27966754c9454ac03174f0d9c17984f821d3d170450a951f8d12813",
         "libggml-cpu-cannonlake.so": "ca24296d78739e22610ec462259604f2078e0f93b88aacacfe163517a38c5364",
         "libggml-cpu-cascadelake.so": "4a98db90a944f4fb98af345bf61b9e594936053cb2c1cd51a1f24ac1b49f0da3",
@@ -42,10 +42,10 @@
         "libggml-cpu-sse42.so": "832d7c35523fdcbb2a18211301294ec4d83cc8685082b10790bb9d422f6c05e2",
         "libggml-cpu-x64.so": "3587c824d08bd2a8c7b391a20fc9b19032181a7be5ab4e4e8648cb74f874f6d1",
         "libggml-cpu-zen4.so": "74057756c35259dd9ed32265ca93577200e9d14055be5d9daf63282c01a527d7",
-        "libggml-hip.so": "85d128fff437c41acf544882b131647881d9d856f62bf0445c77a385ca78cc6f",
+        "libggml-hip.so": "f15be7a06fff3d8d622e91e73e654b627bac2fb0253a423c46cf261ab40c87aa",
         "libggml.so.1.0.0": "da180b319976088384fd451b770bc224e6d2e7c8cc196714782c1586d7a2c3e4",
         "libsharpyuv.so.0.1.2": "e3f4e7538dee717727cbbca87ad25630f079b012c5d9b0c37847978609c5a56e",
-        "libstable-diffusion.so": "a7617bf1cdc4db6adc1b5b6840def3fac5e04e68ff8aaed7edd54c044c710246",
+        "libstable-diffusion.so": "2607d9a9c45711fa7737686d9d2864a5b989efc080fdb8379140f8df2fc161d3",
         "libwebm.so": "626e6fe6a56256672c9e475da947bf9a061f84a2e3751c26662a80168af649a8",
         "libwebp.so.7.2.0": "3dfa1445eda8ed4b2ef4f5d4ec2cdfe6cb85bf7ed4ff929b370c8b0709244a14",
         "libwebpdemux.so.2.0.17": "69b55cb0e48cf2ec1e6810bc22eed3afcc5996ccfc3ad21d2e4d4ff5ce2a756e",
@@ -66,14 +66,14 @@
         "libwebpmux.so.3": "libwebpmux.so.3.1.2"
       }
     },
-    "sd-master-3b12781-bin-Linux-Ubuntu-26.04-x86_64-vulkan.zip": {
-      "id": 783946528,
-      "size": 43888913,
-      "sha256": "3dc9fe15167891535991f799d7db40017771e47f047b3dff4fe92238d7ff8b34",
+    "sd-master-f93d45b-bin-Linux-Ubuntu-26.04-x86_64-vulkan.zip": {
+      "id": 818947160,
+      "size": 44876731,
+      "sha256": "93a40f8e638057b05787ac55120dff6202ca22a0c939197c1d820edf7c268446",
       "files": {
-        "libggml-base.so": "f2815a022114911377277787a1b5ed46acc2ca8ee4c8c8fd3ed5432cf417e322",
-        "libggml-base.so.1": "f2815a022114911377277787a1b5ed46acc2ca8ee4c8c8fd3ed5432cf417e322",
-        "libggml-base.so.1.0.0": "f2815a022114911377277787a1b5ed46acc2ca8ee4c8c8fd3ed5432cf417e322",
+        "libggml-base.so": "d09cad306b2718a4c14e09247395a4c8c906f326e14e1b6968eac5bdcbdadbab",
+        "libggml-base.so.1": "d09cad306b2718a4c14e09247395a4c8c906f326e14e1b6968eac5bdcbdadbab",
+        "libggml-base.so.1.0.0": "d09cad306b2718a4c14e09247395a4c8c906f326e14e1b6968eac5bdcbdadbab",
         "libggml-cpu-alderlake.so": "ccd1dc10531222796dbb865d9479548d589952da0fb97e96a91383c8798b46da",
         "libggml-cpu-cannonlake.so": "bab4359de16b0a0ddd31b3d7924575d15a06fe5d7a499f618ae9a3567a08876a",
         "libggml-cpu-cascadelake.so": "da5007d76d4dbabb55a1d4f42c3891c2b30be1ebb66df334102c0d517d1d2ddc",
@@ -88,14 +88,14 @@
         "libggml-cpu-sse42.so": "30b735ad45c2c2104abb3458bc76e6739961ec91f27b387669002a40e351cd39",
         "libggml-cpu-x64.so": "28790127473c3f59b0a313fdead10cc85d86374aed5cfaea330f0a64d6e17876",
         "libggml-cpu-zen4.so": "0333e9d747257d4b5bfb8fabee65c61118b2d5aab86ac106ab130d7ca9e3c4fe",
-        "libggml-vulkan.so": "a3f07731f23a32e01f5269385f6e5d6dbd8b0aaa483a849e1d55894ae84a3af5",
+        "libggml-vulkan.so": "082914ee1946b2174c44c682015775edabd7d7b0723ed1792729e55789736df2",
         "libggml.so": "df06f2313640d269610b66bf84c6df28df73b7c99113a98b68bfda0db887f5c1",
         "libggml.so.1": "df06f2313640d269610b66bf84c6df28df73b7c99113a98b68bfda0db887f5c1",
         "libggml.so.1.0.0": "df06f2313640d269610b66bf84c6df28df73b7c99113a98b68bfda0db887f5c1",
         "libsharpyuv.so": "0e11e34a01c6f9d39084ff911e6067e356ac4809ef25f14bb6658bee21c1a39c",
         "libsharpyuv.so.0": "0e11e34a01c6f9d39084ff911e6067e356ac4809ef25f14bb6658bee21c1a39c",
         "libsharpyuv.so.0.1.2": "0e11e34a01c6f9d39084ff911e6067e356ac4809ef25f14bb6658bee21c1a39c",
-        "libstable-diffusion.so": "44a7541e9e5abdf75af829d64a279b2a0c6f52a7143a20870d8f88c3443f1347",
+        "libstable-diffusion.so": "a2efe3a479757c2b3a3b632d66b075258075f4c8072d9fe5e705614159d607bb",
         "libwebm.so": "578179095e32cf93a529a4a37cf3c5aa4a86487fca517f081684abece26367c6",
         "libwebp.so": "58c60c140c88a9a74d06fae4c74edf70f4f12dca3eac3279b535de26072686a4",
         "libwebp.so.7": "58c60c140c88a9a74d06fae4c74edf70f4f12dca3eac3279b535de26072686a4",
@@ -108,14 +108,14 @@
         "libwebpmux.so.3.1.2": "a0dd5956a6b4e81f2239787d26773d5fa0a727865aa2943c41053ad986b607bb"
       }
     },
-    "sd-master-3b12781-bin-Linux-Ubuntu-26.04-x86_64.zip": {
-      "id": 783946619,
-      "size": 30797167,
-      "sha256": "da09c1fdf5ef2ee901233be54ee81814f5414213ecc50b991681562def2b1ee2",
+    "sd-master-f93d45b-bin-Linux-Ubuntu-26.04-x86_64.zip": {
+      "id": 818947249,
+      "size": 31668020,
+      "sha256": "5de9be3cd6375f122d72890110d848db69757d798b20b75c9c1c80c6d5910ab4",
       "files": {
-        "libggml-base.so": "f2815a022114911377277787a1b5ed46acc2ca8ee4c8c8fd3ed5432cf417e322",
-        "libggml-base.so.1": "f2815a022114911377277787a1b5ed46acc2ca8ee4c8c8fd3ed5432cf417e322",
-        "libggml-base.so.1.0.0": "f2815a022114911377277787a1b5ed46acc2ca8ee4c8c8fd3ed5432cf417e322",
+        "libggml-base.so": "d09cad306b2718a4c14e09247395a4c8c906f326e14e1b6968eac5bdcbdadbab",
+        "libggml-base.so.1": "d09cad306b2718a4c14e09247395a4c8c906f326e14e1b6968eac5bdcbdadbab",
+        "libggml-base.so.1.0.0": "d09cad306b2718a4c14e09247395a4c8c906f326e14e1b6968eac5bdcbdadbab",
         "libggml-cpu-alderlake.so": "ccd1dc10531222796dbb865d9479548d589952da0fb97e96a91383c8798b46da",
         "libggml-cpu-cannonlake.so": "bab4359de16b0a0ddd31b3d7924575d15a06fe5d7a499f618ae9a3567a08876a",
         "libggml-cpu-cascadelake.so": "da5007d76d4dbabb55a1d4f42c3891c2b30be1ebb66df334102c0d517d1d2ddc",
@@ -136,7 +136,7 @@
         "libsharpyuv.so": "0e11e34a01c6f9d39084ff911e6067e356ac4809ef25f14bb6658bee21c1a39c",
         "libsharpyuv.so.0": "0e11e34a01c6f9d39084ff911e6067e356ac4809ef25f14bb6658bee21c1a39c",
         "libsharpyuv.so.0.1.2": "0e11e34a01c6f9d39084ff911e6067e356ac4809ef25f14bb6658bee21c1a39c",
-        "libstable-diffusion.so": "e46de25fa0a02093dc1b9dd9dbefed9eeb33a96d4be1271cad36d08d915a6f4a",
+        "libstable-diffusion.so": "cd08a1f9b13604894763249b573561f8e95f68224ed80ad144e3d1ad46b6f4cc",
         "libwebm.so": "578179095e32cf93a529a4a37cf3c5aa4a86487fca517f081684abece26367c6",
         "libwebp.so": "58c60c140c88a9a74d06fae4c74edf70f4f12dca3eac3279b535de26072686a4",
         "libwebp.so.7": "58c60c140c88a9a74d06fae4c74edf70f4f12dca3eac3279b535de26072686a4",
@@ -149,89 +149,89 @@
         "libwebpmux.so.3.1.2": "a0dd5956a6b4e81f2239787d26773d5fa0a727865aa2943c41053ad986b607bb"
       }
     },
-    "sd-master-3b12781-bin-win-cpu-x64.zip": {
-      "id": 783946709,
-      "size": 19005519,
-      "sha256": "8f77526a3e2768ed710ab0050c57dc4e1c6bac9ab163a63f899721e785def6aa",
+    "sd-master-f93d45b-bin-win-cpu-x64.zip": {
+      "id": 818947325,
+      "size": 19101774,
+      "sha256": "edd4cd388e2d18eddfdd8f04b911342b998f2f388fccf83cab26b9e8827ec28c",
       "files": {
-        "ggml-base.dll": "6f87fd200795d444d90e8a19d828c809329b59557824b4973fc69a04d383a1ac",
-        "ggml-cpu-alderlake.dll": "ddd0d1e4e84deea89402d2116d21be8592f47c21d4b6f9392dd9206ef77d43cd",
-        "ggml-cpu-cannonlake.dll": "a8b6166bfe5d66c1da373e4b1f0c275a8e171cb09183506142645227044ac475",
-        "ggml-cpu-cascadelake.dll": "3296cdaad3ebe8abc7ad6bd7aad3160b7cc1e28bc23c2e4d74087958b76bcbdd",
-        "ggml-cpu-haswell.dll": "9ad6dd10b745a4d6d6de85d767c02e6d4e53dc3aafe03b2ec16f6cf323825f2b",
-        "ggml-cpu-icelake.dll": "2439b9ac15e55c8ef551f633dc7494ef9da7a04858bf39c855e13305ad181acb",
-        "ggml-cpu-sandybridge.dll": "bdf590eced20470651568dde3516dd7283ea1cbbdd30c8f670f480bd76b151bd",
-        "ggml-cpu-skylakex.dll": "391769d3a0ae97aa9bdd48012459831a91ea370278b7610144768c473c76b530",
-        "ggml-cpu-sse42.dll": "9328717b04f56670bcb3a248730980144a6b4732bb2ec13868b476a458ac1060",
-        "ggml-cpu-x64.dll": "81468c6c1eecfeed5edc9623712b5e07078ca5ec6c8c21d989ead894e829ce49",
-        "ggml.dll": "a6906fa8fdb98d38eb82017e8323331f7638f05eb81f227aa1d7ff748f9aa1f3",
-        "libsharpyuv.dll": "247dff79edaaa3d56c40a8059f333d4b4afac7043e726ce463290af4be64e619",
-        "libwebp.dll": "58012cb5737f1e6c13bd63c4dcd4b792604600ecb6a50f8637225687a3d3235d",
-        "libwebpdemux.dll": "d5eadabed2cd0cde4ffc075f8f624958e45b73b0eafa2a4d250a2e7ea5193eea",
-        "libwebpmux.dll": "8ca6c7b42b6a3a515143076a30f6f197685593ae1c2db79225974b2560f67ce5",
-        "stable-diffusion.dll": "a6123a918def0747a9d6d503aac1ae92595666cb4f9db308fdf9214196fbbaf2",
-        "webm.dll": "39014f02b314f775bc9e9e183928f90da81e118e912bb144ee07a8db8b1549b1"
+        "ggml-base.dll": "f3b56d1708a96ad0f3b1acfba4638ac3a37b229456a330ed3a1329da9b736c54",
+        "ggml-cpu-alderlake.dll": "b653556a62555cae5dd2e6ef3f7596c6771202c6f725db245cdecd1da7bd9976",
+        "ggml-cpu-cannonlake.dll": "40891558c582f096f6f91b37111811ec700ee815d48c66bd95387f5d9ee9b802",
+        "ggml-cpu-cascadelake.dll": "323a9b4a4b70e8990cbe2b995b23a426ee9750eed14b0cf3942f79d7881071af",
+        "ggml-cpu-haswell.dll": "87917abb4c9321689024b1bac9eabe821c3bc8f6ff30f6343d12d46791585a5e",
+        "ggml-cpu-icelake.dll": "ae801ab7e31009783b42d974c536a1360db311ca19da3bf1217d3722e4e1a448",
+        "ggml-cpu-sandybridge.dll": "891a32dfc36d1661dfe1e65969ebf77e99f6000cfcc4df6569dcac29b9d10774",
+        "ggml-cpu-skylakex.dll": "2c05afab9dbfbb7ecca2a04ac855b62d21232cfb8094139b626679dba9349885",
+        "ggml-cpu-sse42.dll": "6724d30af24fcf2095e0165ff713e3bf793b3f37461db26e96a3d9ebec539d74",
+        "ggml-cpu-x64.dll": "fd478c103480815f6895d79380f9256553d4085ec7d9faee8b2bd87690c6b46c",
+        "ggml.dll": "10ae60182ea7cfbc8191436b184b7bf17afab3bfde73c62e7b83b8d8da6f99ce",
+        "libsharpyuv.dll": "c4031355e616beb7cdb8707773540da61a7b84426ced7a2d0c10c946ad78830f",
+        "libwebp.dll": "2a2b6ff5dcc447f787823263227e2612949c85cf240f6dfce9d4ea829451f9b8",
+        "libwebpdemux.dll": "8335e1cc2daba983d745b3fef882acc228a0d34bde3fbae8e15f57f2c4ecd010",
+        "libwebpmux.dll": "0e6fa7894e49ea4c8ef8bcd90c821f0b45c6cc213e915312069c950e626c4033",
+        "stable-diffusion.dll": "0094539f8c1506240e958ab59cf196a289cb7aae24fce2cb0cc468126d5e2b2b",
+        "webm.dll": "2c241a87a7564b37c0118573d22493ef330ac0af218407b9162f190d6e21894c"
       }
     },
-    "sd-master-3b12781-bin-win-cuda12-x64.zip": {
-      "id": 783946930,
-      "size": 413082709,
-      "sha256": "34169b12181ae75e520d662bdccefd89095ba02d79c3ccb9568531afea1c3dd1",
+    "sd-master-f93d45b-bin-win-cuda12-x64.zip": {
+      "id": 818947438,
+      "size": 428255380,
+      "sha256": "ff5876bcec5b19f5c61033a18ff2395a681cb785f01ee6ee1246453f3d7a6692",
       "files": {
-        "ggml-base.dll": "7745912e8db60e663f5efd7f0f4a47f1e2451cbb587a1739301c28ad6898749f",
-        "ggml-cpu-alderlake.dll": "07b9486d6b6cc041543d2c8818008cc042464cdb37c595efefd47b34ebf936aa",
-        "ggml-cpu-cannonlake.dll": "e6b0b226581e4c0c8716e5c48d10682584d920b37ca20977513aa8c339a40dc0",
-        "ggml-cpu-cascadelake.dll": "4a8c4de81b080efbf1efb4995f6685da6a369e47df17bb4fec5de36e85f94b66",
-        "ggml-cpu-haswell.dll": "c9be1019bb6cdab20dcfaa0d7413da35ea28e09e31c2159c8e9b0e048b8e25bc",
-        "ggml-cpu-icelake.dll": "973fb76568da766a841d2a010f40255a91e4709c5bf31733afe2cc1629940a30",
-        "ggml-cpu-sandybridge.dll": "b314edaa5b0e2bbf46c0eb9095c4a28fd630547315e5fd973d91639ec07e85b7",
-        "ggml-cpu-skylakex.dll": "55b8143b7f02a7c32d5f050bfce821f0fd9792322eafeba4c4703db7750dae1a",
-        "ggml-cpu-sse42.dll": "8fccb4254899b16a928d0a09d314ff65f405ac0612cac9829849230f07005bd5",
-        "ggml-cpu-x64.dll": "fe16b59e7700447532386d399882ad313f33ff9d8d7dc2250d83025c3b60416d",
-        "ggml-cuda.dll": "aef778a4f548b8333449a014607ee46561666e98580b496db4f0c3094d70cc70",
-        "ggml.dll": "af82dc04799c2cb017562aa81e0871561ddbbba2477e73cbee6ba044167a510c",
-        "libsharpyuv.dll": "1b7efd3bcd76754e6f22b0e3576e8bf7f5eb2f5970547c3520c6216ed8804025",
-        "libwebp.dll": "fe11bca62f1bdedafbf16bea426cac0174a71d39a1821832adc6278089b6e8cc",
-        "libwebpdemux.dll": "446f4764562f96a7678189a453d22cd51d0ee71254d65f92b9ba4f037021f0bd",
-        "libwebpmux.dll": "ce8baf6ce7a5a180fcbff09ff8d9dfb8105f61a6a475862a1ade0b20283a45b9",
-        "stable-diffusion.dll": "ee00e3963631c2ac62f2d070dea49d12d2a16d6917f3897fcc88b27d3308934e",
-        "webm.dll": "8db3139ed146c5705d4a9847f65ae2f9ec51051e3df505fd70f6524fd65f3cc0"
+        "ggml-base.dll": "e1f9f334f368dce91e4467008724a3d8f6a0e899a8ed38bfb5448f139e272ea3",
+        "ggml-cpu-alderlake.dll": "f85fb21137380be4519c606a9312ddb65c56f578df70a98bb194fa455d2d126d",
+        "ggml-cpu-cannonlake.dll": "ae626102d44335531c5e24540ecc74ebca290bef1641625de9da9e57aee162ba",
+        "ggml-cpu-cascadelake.dll": "7f8c421608a89419d49da86e32f726a8655e6c4895194d0285e3e857277527d5",
+        "ggml-cpu-haswell.dll": "367020cdcba408eef11780ce15139a6a480a0d83b9bb9933b648d31e37de04d2",
+        "ggml-cpu-icelake.dll": "436e10befb8454b215f82fe63d1d36360080b244c91b2131d2359bbf70a76bc5",
+        "ggml-cpu-sandybridge.dll": "ae72e3ae198e9cd8504ec2502d1a2329dd4724dd5a6403d686218a728b545695",
+        "ggml-cpu-skylakex.dll": "e2a82f491d45860d96367f780f4b42d574a2edb132ff1c2905d4711e53476160",
+        "ggml-cpu-sse42.dll": "46fe17822119cce724c348287d0031dbb0fed23c13e0f08775c26fc8785b8f50",
+        "ggml-cpu-x64.dll": "6db5fe3d668e10396f220804799532988b78fcfe8ba03f07722476f2b1de1cb6",
+        "ggml-cuda.dll": "f788e2bd7209d2e176f992c336887d9e16d54056a0c5d2660b883f55c1027096",
+        "ggml.dll": "9f45c6f672afca7424ef165f0a405fc996ada988fc0cb8072bfa9a460b54d9a8",
+        "libsharpyuv.dll": "a6340d81cb8543f43680263d962b37c12b7b64026cae8e5e5265682804abfc29",
+        "libwebp.dll": "9fb3d8d6d8b87366b069be8eea223506a83a3704f3878b3834198654d24cf332",
+        "libwebpdemux.dll": "ffcbea6f35f32951a130b28e2f296c4665f88a78ccb937ed4ec810af029c4d32",
+        "libwebpmux.dll": "24fb3d3afaf404389411b3509c8959135bc08f1e342fb29def89742ff64a878a",
+        "stable-diffusion.dll": "4d0b843e3e3ceb546abcf8cb94843fcd874da126813e7718685261194aae15c9",
+        "webm.dll": "e2117a9d2f8228b7335f021ef8d10a6071db0f195debcb58d57aac3bc8f3afad"
       }
     },
-    "sd-master-3b12781-bin-win-rocm-10.1.0-x64.zip": {
-      "id": 783948214,
-      "size": 284844729,
-      "sha256": "c1a1831557107aa82de70fd1c2b9324f30693fd99336fc3c5ff31fe160c71018",
+    "sd-master-f93d45b-bin-win-rocm-10.1.0-x64.zip": {
+      "id": 818948207,
+      "size": 293191538,
+      "sha256": "2d3198656df0e344d2ef6e4db6a367cd858e7d351062e9251dea4335ac19a0e9",
       "files": {
         "amd_comgr.dll": "da9527847c99efd3df99bd46fe24abae7920b04df0f51e7c677abcccd4924e58",
         "amdhip64_7.dll": "f20e2065cee5889789bf73df0c2d1f4efb481e74ade30488c352fd65ad80ac83",
         "rocm_kpack.dll": "2e9734ffe6f6eefe1ff660a55dc85fffbcd2d66f794fce4878c6d95a55787b48",
-        "stable-diffusion.dll": "3c54e5f955a5067dd0ba504ca44a271950e6b8ed7a0b4b00eccf18d00125c029"
+        "stable-diffusion.dll": "040b10bbbdf022ddf4f0b5b50222274038edb9ca0c591d902d0bff2b23e72b3d"
       }
     },
-    "sd-master-3b12781-bin-win-vulkan-x64.zip": {
-      "id": 783948761,
-      "size": 30956351,
-      "sha256": "efcc3785bcae2d1b2e70e1cee54fa163fa40e65185369f06ab8ff3e0c880b3aa",
+    "sd-master-f93d45b-bin-win-vulkan-x64.zip": {
+      "id": 818948835,
+      "size": 31139756,
+      "sha256": "9373dc79588d8c251dd7d775ec2b75008515f354b4de836b33b64bf3848f3a96",
       "files": {
-        "ggml-base.dll": "cc3c191ea37c239ade67ffb4545703a63c754ee1701873dfda581c26dabffcf3",
-        "ggml-cpu-alderlake.dll": "492a866407fb9c837d075c7bb26f2c1053cae47dd78aea099c99be51d4652f28",
-        "ggml-cpu-cannonlake.dll": "6bd6589cc3aa158c7858fd6e96ffcb9152a67f228a5e273f5e254b9d1019132b",
-        "ggml-cpu-cascadelake.dll": "4b5c87dbb076e2155946fdae2ea458ff38e601ec80585be56598d83453f6e9ba",
-        "ggml-cpu-haswell.dll": "e1142526e3a4e1a7dc646ad346a9e2513cf518792feabb0a72015c327163e376",
-        "ggml-cpu-icelake.dll": "54ad5363cc8171710adc5369ff0e64ca32efcb36a14e9143b6866f33d4291290",
-        "ggml-cpu-sandybridge.dll": "667054c2ac4afe9694c5986bca1aa1b4bd5702dc1fb8d693be59d60519b93a72",
-        "ggml-cpu-skylakex.dll": "b61131f83acaecd86f13d22d384e0dc0d929d33b0e9e290c19d087bd20b93ea7",
-        "ggml-cpu-sse42.dll": "94cdaa3f7f658157ab028ad772e77d32568747ef3116b7a53afa53086e644be2",
-        "ggml-cpu-x64.dll": "5380819a8927395f23d7f4b635c509765cffbf822fa4a7ecb25e7b3e4f097487",
-        "ggml-vulkan.dll": "95e860efbc1dc9a7bee12d3cb149f2dc62f11ade2d965ddb2a9197d04bd2d368",
-        "ggml.dll": "d8ff653a500de09861d8be21f61db65c2b23b60bbac7280d28b3c2a4bccd15aa",
-        "libsharpyuv.dll": "be1f49a4ef621092c0e46f89def355aca378db2e263620dfcc275dd2ebb8ea9f",
-        "libwebp.dll": "11366fe93130e87fb56e72d078dcf4dff8d5b1cc312b3219fda5674b51403bb1",
-        "libwebpdemux.dll": "fa38da8d471c3f82a0c250f6887a81954feff914472103149f3cf14c2baa4715",
-        "libwebpmux.dll": "889141502e75ec91e23c1f5e5c5ec409faaa461640bfbb4b9dd224163efd0946",
-        "stable-diffusion.dll": "0f98bbea88e3f61080bdcba0a21500859773e8cc3e53d28e1c9d8f8a32ce55ad",
-        "webm.dll": "25508923b85eb47745659658246b8f168a7346fb47434152ee5d569fedb1c305"
+        "ggml-base.dll": "be14d4b190ff5d1657f43575d0e86a1d79997998feee6d24d822d008b582ab8a",
+        "ggml-cpu-alderlake.dll": "33df765b944b24345ac8e88454b85939e1003a19ecc91e6b23f0eac65f39d71b",
+        "ggml-cpu-cannonlake.dll": "33cd2eb6707a48322f53e6503a35ec74638812f82d4e75ffca54af9143f9a48e",
+        "ggml-cpu-cascadelake.dll": "b0cbfca8a5812f3b87cf0e13afedac4a572e47b83b8d3bc37c47b6dcefaa4dab",
+        "ggml-cpu-haswell.dll": "5bcdee54f8f13720576befdd508eea915c93c94318fd0edbc2a0d8468712cc7c",
+        "ggml-cpu-icelake.dll": "2d5f209a863dee42c2ca70bbd5f9333a245df987d4e7d8ee3ca276b5704f77d2",
+        "ggml-cpu-sandybridge.dll": "7e0ba71afdd5fa45511f883f5cf739c02a21cca148ee7e2c5a1876d3e32d9bae",
+        "ggml-cpu-skylakex.dll": "e89b551180a7c1053734535b41b246cdce8111e96c744a25725174d791b8db55",
+        "ggml-cpu-sse42.dll": "2ffd4a7fb77bfeeb197054a5e2ca0216fd2c1a118390b5a967f755edd0c390ba",
+        "ggml-cpu-x64.dll": "39a41fc9a483da60e18713aa877bbb54f7e5b64f46ba2f23242d480743c433e1",
+        "ggml-vulkan.dll": "cc13b823c2c10c05dde0699b81262fc923147b692fb513cbde9f24362fe5fe89",
+        "ggml.dll": "2db18b96d3da8df1fd9ff839b3dede2274e309384815b751a9d27b6ff1fdf3ae",
+        "libsharpyuv.dll": "4a7c65aeafa7146ca41225ce9ee148a01b0aa8523a065bae041ed58164532b13",
+        "libwebp.dll": "f4d2122510182128fa383d9059f5b4cc8509ac6b2fa6e658ce8a58568fb8114d",
+        "libwebpdemux.dll": "bf92f7063c4f194f9abe2ecc3a914d0d4c29c0a275248410e30eac66a654ff77",
+        "libwebpmux.dll": "5d7157d75c4f76733d8390fa4abd8a48093e692bef9623c63e7ffb8d0625c51c",
+        "stable-diffusion.dll": "a6bd17bb36fe1de88940b1240ec17dc78dcd5c62e4b07e3abf8b4191996b85b0",
+        "webm.dll": "448c4dfd5a3d4b740af14e6c80df3dff9647c1448512b53961a369bfc7c9343c"
       }
     }
   }

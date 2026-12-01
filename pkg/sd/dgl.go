@@ -8,6 +8,7 @@ import (
 	"slices"
 	"unsafe"
 
+	"github.com/ardanlabs/malina/pkg/utils"
 	"github.com/jupiterrider/ffi"
 )
 
@@ -47,8 +48,14 @@ func (t DGLTensor) Images() ([]SDImage, error) {
 	return images, nil
 }
 
-// cDGLInput mirrors sd_dgl_tensor_input_t.
-type cDGLInput struct{ Name, Tensor uintptr }
+// cDGLInput mirrors sd_dgl_input_t, including its two-word value union.
+type cDGLInput struct {
+	Name  uintptr
+	Kind  int32
+	_     [4]byte
+	Value uintptr
+	Size  uint64
+}
 
 var ctxDGLFunc, dglRunFunc, dglFreeFunc, dglCountFunc, dglNameFunc, dglTensorFunc, generationMetadataFunc ffi.Fun
 var dglProgressFunc, dglCancelFunc ffi.Fun
@@ -127,8 +134,21 @@ func GenerationMetadata(source string) (string, error) {
 // with CancelAll requests cooperative cancellation from another goroutine or
 // a progress callback. Keep ctx alive until both execution and cancellation return.
 func RunDGL(ctx Context, source string, inputs map[string]SDImage) (map[string]DGLTensor, error) {
+	values := make(map[string]any, len(inputs))
+	for name, image := range inputs {
+		values[name] = image
+	}
+	return RunDGLWithInputs(ctx, source, values)
+}
+
+// RunDGLWithInputs executes a trusted program with named SDImage, string or
+// []byte inputs. Strings must not contain NUL; byte inputs may contain NUL.
+// Empty strings and byte slices are valid. Inputs are copied or retained by
+// native execution; outputs are Go-owned flat tensors, as with RunDGL.
+// The same context lifetime, concurrency and file-access rules apply.
+func RunDGLWithInputs(ctx Context, source string, inputs map[string]any) (map[string]DGLTensor, error) {
 	if ctx == 0 {
-		return nil, errors.New("RunDGL: nil context")
+		return nil, errors.New("RunDGLWithInputs: nil context")
 	}
 	var refs cStringRefs
 	p, err := refs.addPointer(source)
@@ -138,7 +158,9 @@ func RunDGL(ctx Context, source string, inputs map[string]SDImage) (map[string]D
 	bindings := make([]cDGLInput, 0, len(inputs))
 	defer func() {
 		for _, b := range bindings {
-			freeTensor(b.Tensor)
+			if b.Kind == 0 {
+				freeTensor(b.Value)
+			}
 		}
 	}()
 	for _, name := range slices.Sorted(maps.Keys(inputs)) {
@@ -146,11 +168,27 @@ func RunDGL(ctx Context, source string, inputs map[string]SDImage) (map[string]D
 		if err != nil {
 			return nil, err
 		}
-		t, err := imageTensor(inputs[name])
-		if err != nil {
-			return nil, err
+		binding := cDGLInput{Name: n}
+		switch value := inputs[name].(type) {
+		case SDImage:
+			binding.Value, err = imageTensor(value)
+		case []byte:
+			binding.Kind = 1
+			binding.Value = uintptr(unsafe.Pointer(unsafe.SliceData(value)))
+			binding.Size = uint64(len(value))
+		case string:
+			binding.Kind = 2
+			var ptr *byte
+			ptr, err = utils.BytePtrFromString(value)
+			refs.keep = append(refs.keep, ptr)
+			binding.Value = uintptr(unsafe.Pointer(ptr))
+		default:
+			return nil, fmt.Errorf("DGL input %q: unsupported type %T, want SDImage, string or []byte", name, value)
 		}
-		bindings = append(bindings, cDGLInput{Name: n, Tensor: t})
+		if err != nil {
+			return nil, fmt.Errorf("DGL input %q: %w", name, err)
+		}
+		bindings = append(bindings, binding)
 	}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -163,6 +201,7 @@ func RunDGL(ctx Context, source string, inputs map[string]SDImage) (map[string]D
 	err = statusCall(dglRunFunc, unsafe.Pointer(&dgl), unsafe.Pointer(&p), unsafe.Pointer(&data), unsafe.Pointer(&count), unsafe.Pointer(&out))
 	runtime.KeepAlive(refs)
 	runtime.KeepAlive(bindings)
+	runtime.KeepAlive(inputs)
 	defer dglFreeFunc.Call(nil, unsafe.Pointer(&result))
 	if err != nil {
 		return nil, err

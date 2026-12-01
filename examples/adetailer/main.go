@@ -7,7 +7,6 @@ package main
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"log"
 	"path/filepath"
@@ -17,10 +16,10 @@ import (
 )
 
 func main() {
-	inPath := flag.String("in", "samples/adetailer-face.png", "source portrait PNG or JPEG")
-	outPath := flag.String("out", "adetailer.png", "output PNG path")
-	prompt := flag.String("prompt", "a detailed portrait photo", "face refinement prompt")
-	flag.Parse()
+	// Edit these values to customize the example.
+	inPath := "samples/adetailer-face.png"
+	outPath := "adetailer.png"
+	prompt := "a detailed portrait photo"
 
 	bundleDir := filepath.Join(download.DefaultModelsDir(), "adetailer-face-yolov8n")
 	manifest, err := download.LoadManifest(bundleDir)
@@ -42,7 +41,7 @@ func main() {
 		log.Fatalf("sd.Init: %v", err)
 	}
 
-	input, err := sd.LoadImage(*inPath)
+	input, err := sd.LoadImage(inPath)
 	if err != nil {
 		log.Fatalf("load input image: %v", err)
 	}
@@ -59,16 +58,16 @@ func main() {
 	params := sd.FaceRefinementParamsInit()
 	params.ModelPath = cparams.ModelPath
 	params.DetectorPath = manifest.Files[string(download.RoleADetailer)]
-	params.Prompt = *prompt
+	params.Prompt = prompt
 
 	result, err := sd.RefineFaces(ctx, input, params)
 	if err != nil {
 		log.Fatalf("refine image: %v", err)
 	}
 
-	if err := result.SavePNG(*outPath); err != nil {
+	if err := result.SavePNG(outPath); err != nil {
 		log.Fatalf("save output: %v", err)
 	}
 
-	fmt.Printf("wrote %s (%dx%d)\n", *outPath, result.Width, result.Height)
+	fmt.Printf("wrote %s (%dx%d)\n", outPath, result.Width, result.Height)
 }

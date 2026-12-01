@@ -7,12 +7,9 @@
 //
 //	make download-stable-diffusion.cpp   # one-time: install the default libraries
 //	go run . model pull -y sd-1.5        # one-time: install the default SD 1.5 model
-//	make example-img2img                 # uses samples/frames/frame_0000.png + a default prompt
+//	make example-img2img               # uses samples/frames/image1.jpg + a default prompt
 //
-// Or pass your own image / prompt / strength explicitly:
-//
-//	go run ./examples/img2img -in samples/frames/frame_0000.png \
-//	    -prompt "a watercolor painting of a sunset" -strength 0.6
+// Edit the variables at the start of main to change the image, prompt or strength.
 //
 // Strength controls how much of the source survives: lower values
 // (0.2-0.4) keep the composition mostly intact, higher values (0.7-0.9)
@@ -21,7 +18,6 @@ package main
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"log"
 	"path/filepath"
@@ -32,20 +28,15 @@ import (
 )
 
 func main() {
+	// Edit these values to customize the example.
 	var (
-		inPath   = flag.String("in", "", "path to the source image (PNG or JPEG, required)")
-		outPath  = flag.String("out", "img2img.png", "output PNG path")
-		prompt   = flag.String("prompt", "a watercolor painting", "text prompt that steers the denoising")
-		strength = flag.Float64("strength", 0.6, "img2img noise strength (0..1); lower preserves more of the source")
-		steps    = flag.Int("steps", 20, "denoising steps")
-		seed     = flag.Int64("seed", -1, "RNG seed (-1 = random)")
+		inPath   = "samples/frames/image1.jpg"
+		outPath  = "img2img.png"
+		prompt   = "produce an oil painting of the fields you see in the provided image."
+		strength = float32(0.6) // Lower values preserve more of the source.
+		steps    = int32(20)
+		seed     = int64(-1) // Negative selects a random seed.
 	)
-	flag.Parse()
-
-	if *inPath == "" {
-		flag.Usage()
-		log.Fatal("-in is required")
-	}
 
 	libPath := download.DefaultLibrariesDir()
 	bundleDir := filepath.Join(download.DefaultModelsDir(), "sd-1.5")
@@ -67,9 +58,9 @@ func main() {
 		log.Fatalf("sd.Init: %v", err)
 	}
 
-	fmt.Println("loading source image from", *inPath, "...")
+	fmt.Println("loading source image from", inPath, "...")
 
-	src, err := sd.LoadImage(*inPath)
+	src, err := sd.LoadImage(inPath)
 	if err != nil {
 		log.Fatalf("sd.LoadImage: %v", err)
 	}
@@ -86,15 +77,15 @@ func main() {
 	defer sd.FreeContext(ctx)
 
 	params := sd.ImgGenParamsInit()
-	params.Prompt = *prompt
+	params.Prompt = prompt
 	params.Width = int32(src.Width)
 	params.Height = int32(src.Height)
-	params.Steps = int32(*steps)
-	params.Strength = float32(*strength)
-	params.Seed = *seed
+	params.Steps = steps
+	params.Strength = strength
+	params.Seed = seed
 	params.InitImage = src
 
-	fmt.Printf("generating from prompt %q (strength=%.2f, steps=%d) ...\n", *prompt, *strength, *steps)
+	fmt.Printf("generating from prompt %q (strength=%.2f, steps=%d) ...\n", prompt, strength, steps)
 	start := time.Now()
 
 	img, err := sd.GenerateImage(ctx, params)
@@ -104,9 +95,9 @@ func main() {
 
 	elapsed := time.Since(start)
 
-	if err := img.SavePNG(*outPath); err != nil {
+	if err := img.SavePNG(outPath); err != nil {
 		log.Fatalf("SavePNG: %v", err)
 	}
 
-	fmt.Printf("wrote %s (%dx%d, %d channels) in %s\n", *outPath, img.Width, img.Height, img.Channel, elapsed.Round(time.Millisecond))
+	fmt.Printf("wrote %s (%dx%d, %d channels) in %s\n", outPath, img.Width, img.Height, img.Channel, elapsed.Round(time.Millisecond))
 }

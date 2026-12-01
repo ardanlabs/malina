@@ -19,6 +19,7 @@ func TestBundleByName(t *testing.T) {
 		{"controlnet-canny-sd1.5", true},
 		{"controlnet-union-sdxl", true},
 		{"realesrgan-x4-anime", true},
+		{"kandinsky-imagesr-2.0", true},
 		{"adetailer-face-yolov8n", true},
 		{"animatediff-sd1.5", true},
 		{"wan2.2-s2v-14b", true},
@@ -48,7 +49,7 @@ func TestBundleByName(t *testing.T) {
 
 func TestBundleNames(t *testing.T) {
 	got := BundleNames()
-	want := []string{"adetailer-face-yolov8n", "animatediff-sd1.5", "controlnet-canny-sd1.5", "controlnet-union-sdxl", "flux2-klein-4b", "flux2-klein-9b", "flux2-klein-base-4b", "llada-image-turbo", "moss-image-edit-hq", "moss-image-sft", "qwen-image-2.1", "realesrgan-x4-anime", "sd-1.5", "sdxl-base-1.0", "wan2.2-s2v-14b", "z-image-turbo", "z-image-turbo-controlnet-union"}
+	want := []string{"adetailer-face-yolov8n", "animatediff-sd1.5", "controlnet-canny-sd1.5", "controlnet-union-sdxl", "flux2-klein-4b", "flux2-klein-9b", "flux2-klein-base-4b", "kandinsky-imagesr-2.0", "llada-image-turbo", "moss-image-edit-hq", "moss-image-sft", "qwen-image-2.1", "realesrgan-x4-anime", "sd-1.5", "sdxl-base-1.0", "wan2.2-s2v-14b", "z-image-turbo", "z-image-turbo-controlnet-union"}
 	if len(got) != len(want) {
 		t.Fatalf("BundleNames: got %v, want %v", got, want)
 	}
@@ -94,6 +95,14 @@ func TestBundleShapes(t *testing.T) {
 			files: []wantFile{
 				{RoleModel, "sd_xl_base_1.0.safetensors"},
 				{RoleControlNet, "diffusion_pytorch_model.safetensors"},
+			},
+		},
+		{
+			name:    "kandinsky-imagesr-2.0",
+			license: "MIT",
+			files: []wantFile{
+				{RoleDiffusion, "kandinsky-imagesr-transformer.safetensors"},
+				{RoleVAE, "kandinsky-imagesr-vae.safetensors"},
 			},
 		},
 		{

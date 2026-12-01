@@ -109,6 +109,25 @@ func Catalog() []Bundle {
 			},
 		},
 		{
+			Name:        "kandinsky-imagesr-2.0",
+			Description: "Kandinsky ImageSR 2.0 — diffusion-based 2x/4x super-resolution with UpscaleKandinskyImage and an embedded workflow. Transformer and FLUX VAE (~8.1 GB total).",
+			License:     "MIT",
+			Files: []BundleFile{
+				{
+					Role:     RoleDiffusion,
+					Filename: "kandinsky-imagesr-transformer.safetensors",
+					URL:      "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/resolve/8c24b59ae1c5a1e7f7f211cbc184e2a3aa6ebd50/transformer/diffusion_pytorch_model.safetensors",
+					Size:     "7.93 GB",
+				},
+				{
+					Role:     RoleVAE,
+					Filename: "kandinsky-imagesr-vae.safetensors",
+					URL:      "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/resolve/8c24b59ae1c5a1e7f7f211cbc184e2a3aa6ebd50/vae/diffusion_pytorch_model.safetensors",
+					Size:     "168 MB",
+				},
+			},
+		},
+		{
 			Name:        "adetailer-face-yolov8n",
 			Description: "Quantized SD 1.5 with a converted YOLOv8n ADetailer face detector. Two files (~1.6 GB total).",
 			License:     "CreativeML Open RAIL-M / AGPL-3.0",

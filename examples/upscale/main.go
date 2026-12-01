@@ -7,7 +7,6 @@ package main
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"log"
 	"path/filepath"
@@ -17,9 +16,9 @@ import (
 )
 
 func main() {
-	inPath := flag.String("in", "samples/adetailer-face.png", "source PNG or JPEG")
-	outPath := flag.String("out", "upscaled.png", "output PNG path")
-	flag.Parse()
+	// Edit these values to customize the example.
+	inPath := "samples/adetailer-face.png"
+	outPath := "upscaled.png"
 
 	bundleDir := filepath.Join(download.DefaultModelsDir(), "realesrgan-x4-anime")
 	manifest, err := download.LoadManifest(bundleDir)
@@ -41,7 +40,7 @@ func main() {
 		log.Fatalf("sd.Init: %v", err)
 	}
 
-	input, err := sd.LoadImage(*inPath)
+	input, err := sd.LoadImage(inPath)
 	if err != nil {
 		log.Fatalf("load input image: %v", err)
 	}
@@ -62,9 +61,9 @@ func main() {
 		log.Fatalf("upscale image: %v", err)
 	}
 
-	if err := images[0].SavePNG(*outPath); err != nil {
+	if err := images[0].SavePNG(outPath); err != nil {
 		log.Fatalf("save output: %v", err)
 	}
 
-	fmt.Printf("wrote %s (%dx%d, %dx upscale)\n", *outPath, images[0].Width, images[0].Height, factor)
+	fmt.Printf("wrote %s (%dx%d, %dx upscale)\n", outPath, images[0].Width, images[0].Height, factor)
 }
