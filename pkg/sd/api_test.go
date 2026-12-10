@@ -13,6 +13,29 @@ import (
 	"unsafe"
 )
 
+func TestDeviceMemory(t *testing.T) {
+	testSetup(t)
+	devices, err := ListDevices()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(devices) == 0 {
+		t.Fatal("no backend devices")
+	}
+	for _, device := range devices {
+		free, total, err := DeviceMemory(device.Name)
+		if err != nil || free > total {
+			t.Errorf("device %q: free %d, total %d, error %v", device.Name, free, total, err)
+		}
+		if device.Name == "CPU" && total == 0 {
+			t.Error("CPU memory total is zero")
+		}
+	}
+	if _, _, err := DeviceMemory("malina-nonexistent-device"); err == nil {
+		t.Error("unknown device accepted")
+	}
+}
+
 func TestLiveStructLayouts(t *testing.T) {
 	// Target-header C probes on LP64 and LLP64 agree on these values.
 	for _, tc := range []struct {
@@ -23,7 +46,13 @@ func TestLiveStructLayouts(t *testing.T) {
 		{"video size", unsafe.Sizeof(cVideo{}), 32}, {"video fps", unsafe.Offsetof(cVideo{}.FPS), 8}, {"video audio", unsafe.Offsetof(cVideo{}.Audio), 16},
 		{"embedding size", unsafe.Sizeof(cEmbedding{}), 16}, {"embedding path", unsafe.Offsetof(cEmbedding{}.Path), 8},
 		{"lora size", unsafe.Sizeof(cLora{}), 16}, {"lora multiplier", unsafe.Offsetof(cLora{}.Multiplier), 4}, {"lora path", unsafe.Offsetof(cLora{}.Path), 8},
-		{"progress size", unsafe.Sizeof(cGenerationProgress{}), 48}, {"progress completed", unsafe.Offsetof(cGenerationProgress{}.Completed), 32},
+		{"progress size", unsafe.Sizeof(cGenerationProgress{}), 48}, {"progress completed", unsafe.Offsetof(cGenerationProgress{}.Completed), 24},
+		{"progress payload", unsafe.Offsetof(cGenerationProgress{}.StageData), 40},
+		{"frames size", unsafe.Sizeof(cProgressFrames{}), 16}, {"frames pointer", unsafe.Offsetof(cProgressFrames{}.Frames), 8},
+		{"sampling size", unsafe.Sizeof(cSamplingProgress{}), 40}, {"sampling denoised", unsafe.Offsetof(cSamplingProgress{}.Denoised), 8}, {"sampling noisy", unsafe.Offsetof(cSamplingProgress{}.Noisy), 24},
+		{"loading size", unsafe.Sizeof(cLoadingProgress{}), 16}, {"loading elapsed", unsafe.Offsetof(cLoadingProgress{}.ElapsedSeconds), 8},
+		{"preview options size", unsafe.Sizeof(cPreviewOptions{}), 16}, {"preview interval", unsafe.Offsetof(cPreviewOptions{}.Interval), 8},
+		{"progress options size", unsafe.Sizeof(cProgressOptions{}), 24}, {"progress preview", unsafe.Offsetof(cProgressOptions{}.Preview), 8},
 		{"preview size", unsafe.Sizeof(PreviewInfo{}), 8},
 		{"DGL input size", unsafe.Sizeof(cDGLInput{}), 32}, {"DGL input kind", unsafe.Offsetof(cDGLInput{}.Kind), 8},
 		{"DGL input value", unsafe.Offsetof(cDGLInput{}.Value), 16}, {"DGL input bytes size", unsafe.Offsetof(cDGLInput{}.Size), 24},

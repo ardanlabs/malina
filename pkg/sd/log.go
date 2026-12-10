@@ -18,7 +18,7 @@ import (
 type LogCallback func(level LogLevel, text string)
 
 var (
-	// SD_API void sd_set_log_callback(sd_log_cb_t sd_log_cb, void* data);
+	// SD_API void sd_set_log_callback(sd_log_cb_t cb, void* data, bool use_output_thread);
 	setLogCallbackFunc ffi.Fun
 
 	// GGML_API void ggml_log_set(ggml_log_callback log_callback, void* user_data);
@@ -46,7 +46,7 @@ var (
 var LogWriter io.Writer = os.Stderr
 
 func loadLogFuncs(lib ffi.Lib) error {
-	fn, err := lib.Prep("sd_set_log_callback", &ffi.TypeVoid, &ffi.TypePointer, &ffi.TypePointer)
+	fn, err := lib.Prep("sd_set_log_callback", &ffi.TypeVoid, &ffi.TypePointer, &ffi.TypePointer, &ffi.TypeUint8)
 	if err != nil {
 		return loadError("sd_set_log_callback", err)
 	}
@@ -83,7 +83,8 @@ func installLogCallback() error {
 	}
 
 	var nilData uintptr
-	setLogCallbackFunc.Call(nil, unsafe.Pointer(&logCallbackCode), unsafe.Pointer(&nilData))
+	useOutputThread := uint8(1)
+	setLogCallbackFunc.Call(nil, unsafe.Pointer(&logCallbackCode), unsafe.Pointer(&nilData), unsafe.Pointer(&useOutputThread))
 	if ggmlLogSetFunc != (ffi.Fun{}) {
 		ggmlLogSetFunc.Call(nil, unsafe.Pointer(&ggmlLogCode), unsafe.Pointer(&nilData))
 	}

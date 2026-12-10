@@ -58,7 +58,7 @@ type cDGLInput struct {
 }
 
 var ctxDGLFunc, dglRunFunc, dglFreeFunc, dglCountFunc, dglNameFunc, dglTensorFunc, generationMetadataFunc ffi.Fun
-var dglProgressFunc, dglCancelFunc ffi.Fun
+var dglCancelFunc ffi.Fun
 
 func loadDGLFuncs(lib ffi.Lib) error {
 	for _, s := range []struct {
@@ -68,7 +68,6 @@ func loadDGLFuncs(lib ffi.Lib) error {
 		args   []*ffi.Type
 	}{
 		{"sd_ctx_get_dgl_ctx", &ctxDGLFunc, &ffi.TypePointer, []*ffi.Type{&ffi.TypePointer}},
-		{"sd_dgl_ctx_set_progress_callback", &dglProgressFunc, &ffi.TypeSint32, []*ffi.Type{&ffi.TypePointer, &ffi.TypePointer, &ffi.TypePointer}},
 		{"sd_dgl_ctx_cancel", &dglCancelFunc, &ffi.TypeSint32, []*ffi.Type{&ffi.TypePointer}},
 		{"sd_dgl_run", &dglRunFunc, &ffi.TypeSint32, []*ffi.Type{&ffi.TypePointer, &ffi.TypePointer, &ffi.TypePointer, &ffi.TypeUint64, &ffi.TypePointer}},
 		{"sd_dgl_result_free", &dglFreeFunc, &ffi.TypeVoid, []*ffi.Type{&ffi.TypePointer}},
@@ -149,6 +148,9 @@ func RunDGL(ctx Context, source string, inputs map[string]SDImage) (map[string]D
 func RunDGLWithInputs(ctx Context, source string, inputs map[string]any) (map[string]DGLTensor, error) {
 	if ctx == 0 {
 		return nil, errors.New("RunDGLWithInputs: nil context")
+	}
+	if err := applyContextProgress(ctx); err != nil {
+		return nil, err
 	}
 	var refs cStringRefs
 	p, err := refs.addPointer(source)

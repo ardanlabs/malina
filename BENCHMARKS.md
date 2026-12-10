@@ -3,14 +3,14 @@
 Performance numbers for `pkg/sd` against the locally available model bundles.
 Recorded on an Apple M5 Max with
 128 GiB RAM (macOS 27.0.1, darwin/arm64) using the Metal backend from upstream
-stable-diffusion.cpp `master-1171-f93d45b` artifact
-`sd-master-f93d45b-bin-Darwin-macOS-26.7.2-arm64.zip` (SHA-256
-`5a68c9d8b5158d5089fc99b2cd989431ecf3d67b9fa6659d716c6d7abd946c95`,
-GitHub asset ID 818946376, 43,224,837 bytes).
+stable-diffusion.cpp `master-1218-1f84309` artifact
+`sd-master-1f84309-bin-Darwin-macOS-26.7.2-arm64.zip` (SHA-256
+`9338036058ffe828417482bd05b6dafeead62c1c2d04f4af2891c51fea335dae`,
+GitHub asset ID 857098067, 48,394,201 bytes).
 The Go benchmarks all run against the extracted
 `./lib/libstable-diffusion.dylib` (SHA-256
-`4e37b5a6c497c89e396677fd0b2d042ecea3d4807cd6e0d62e4cbf18956835f9`).
-Recorded December 1, 2026, for Malina 1.2.6 using Go 1.27.4, automatic operator selection,
+`61ffa4b39758bf937efe255bd40cde6a6e91dc69993a2d6d58e6b431ebee97c6`).
+Recorded December 10, 2026, for Malina 1.2.7 using Go 1.27.4, automatic operator selection,
 and Malina's Metal workaround: batched CFG is disabled at context creation.
 
 The Metal batched-CFG workaround is retained from Malina 1.1.8. The earlier
@@ -66,16 +66,16 @@ and digest listed above. All measurements used
 
 | Workload       | Model/bundle  | Shape   | Steps | b.N |         ns/op | s/img |    B/op | allocs/op |
 | -------------- | ------------- | ------- | ----: | --: | ------------: | ----: | ------: | --------: |
-| text-to-image  | sd-1.5        | 512x512 |    20 |   1 | 6,675,336,250 |  6.68 | 806,776 |       325 |
-| text-to-image  | sdxl-base-1.0 | 512x512 |    20 |   1 | 7,289,532,459 |  7.29 | 807,240 |       326 |
-| image-to-image | sd-1.5        | 512x512 |    16 |   1 | 6,757,498,083 |  6.76 | 807,120 |       341 |
+| text-to-image  | sd-1.5        | 512x512 |    20 |   1 | 4,167,164,958 |  4.17 | 807,656 |       345 |
+| text-to-image  | sdxl-base-1.0 | 512x512 |    20 |   1 | 5,775,774,292 |  5.78 | 807,432 |       344 |
+| image-to-image | sd-1.5        | 512x512 |    16 |   1 | 3,711,972,541 |  3.71 | 808,000 |       361 |
 
 Actual benchmark output (`b.N=1`, after one untimed warm-up):
 
 ```text
-BenchmarkGenerateImageSD15-18                  1  6675336250 ns/op  262144 px  6.675 s/img  806776 B/op  325 allocs/op
-BenchmarkGenerateImageSDXL-18                  1  7289532459 ns/op  262144 px  7.290 s/img  807240 B/op  326 allocs/op
-BenchmarkGenerateImageImg2ImgSD15-18            1  6757498083 ns/op  262144 px  6.757 s/img  807120 B/op  341 allocs/op
+BenchmarkGenerateImageSD15-18                  1  4167164958 ns/op  262144 px  4.167 s/img  807656 B/op  345 allocs/op
+BenchmarkGenerateImageSDXL-18                  1  5775774292 ns/op  262144 px  5.776 s/img  807432 B/op  344 allocs/op
+BenchmarkGenerateImageImg2ImgSD15-18            1  3711972541 ns/op  262144 px  3.712 s/img  808000 B/op  361 allocs/op
 ```
 
 All three targets completed without skips. These one-iteration runs do not
@@ -299,3 +299,31 @@ What to expect:
   decoded `SDImage` pixel buffer copied out of the C heap.
 
 The captured `*.test` binaries and `*.prof` files are gitignored.
+
+## Malina 1.2.6 → 1.2.7 comparison
+
+The baseline is the latest published tag before this upgrade, `v1.2.6`:
+`git show v1.2.6:BENCHMARKS.md`, recorded December 1, 2026 with
+stable-diffusion.cpp `master-1171-f93d45b`. Current measurements were recorded
+December 10, 2026 with `master-1218-1f84309` for Malina 1.2.7.
+Both runs use the same Apple M5 Max, 128 GiB RAM, macOS 27.0.1, Go 1.27.4,
+Metal backend, checkpoints, 512x512 shapes, step counts, warm-up, and
+`make bench BENCHTIME=1x MALINA_LIB="$PWD/lib"` methodology. No workloads
+were skipped or unmatched. The previous tag records one sample per workload;
+all three are included below, with no repeats or outliers omitted.
+
+Automatic attention/operator selection remains enabled. The target upstream
+release changes Metal auto mode to enable flash attention and adds Metal
+kernels, so selected native operators can differ despite unchanged Go
+configuration. Malina still disables batched CFG on Metal. The unified callback
+bridge adds Go-side registration allocations; no Go module dependencies changed.
+
+Time change is (current ns/op ÷ previous ns/op − 1) × 100, calculated from
+unrounded values. Negative means faster; positive means slower. These are
+single-sample observations, not statistically established speedups.
+
+| Workload | Previous s/img | Current s/img | Change, seconds | Time change | Previous → current B/op | Δ B/op | Previous → current allocs/op | Δ allocs/op |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| SD 1.5 text-to-image | 6.675336250 | 4.167164958 | −2.508171292 | −37.57% | 806,776 → 807,656 | +880 | 325 → 345 | +20 |
+| SDXL text-to-image | 7.289532459 | 5.775774292 | −1.513758167 | −20.77% | 807,240 → 807,432 | +192 | 326 → 344 | +18 |
+| SD 1.5 img2img | 6.757498083 | 3.711972541 | −3.045525542 | −45.07% | 807,120 → 808,000 | +880 | 341 → 361 | +20 |

@@ -195,6 +195,8 @@ const (
 	LoraApplyImmediately LoraApplyMode = 1
 	LoraApplyAtRuntime   LoraApplyMode = 2
 	LoraApplyModeCount   LoraApplyMode = 3
+	LoraApplyMerge                     = LoraApplyImmediately
+	LoraApplyForward                   = LoraApplyAtRuntime
 )
 
 var (
@@ -273,7 +275,6 @@ func Load(path string) error {
 	if err := installLogCallback(); err != nil {
 		return err
 	}
-	applyProgressCallback()
 
 	libPath = path
 

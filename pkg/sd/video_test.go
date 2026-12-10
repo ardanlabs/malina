@@ -3,6 +3,7 @@ package sd
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 )
@@ -60,6 +61,95 @@ func TestSaveAVI(t *testing.T) {
 	}
 	if got, want := string(data[8:12]), "AVI "; got != want {
 		t.Errorf("magic[8:12]: got %q, want %q", got, want)
+	}
+}
+
+func TestDecodeVideo(t *testing.T) {
+	testSetup(t)
+	path := filepath.Join(t.TempDir(), "decode.avi")
+	if err := SaveAVI(path, []SDImage{makeGradient(32, 16, 10), makeGradient(32, 16, 150), makeGradient(32, 16, 220)}, 8, 95); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	frames, audio, err := DecodeVideo(data, 0, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(frames) != 2 || audio.SampleRate != 0 || len(audio.Data) != 0 {
+		t.Fatalf("decode: got %d frames and %+v audio, want 2 and no soundtrack", len(frames), audio)
+	}
+	for _, frame := range frames {
+		if frame.Width != 32 || frame.Height != 16 || len(frame.Data) != 32*16*3 {
+			t.Fatalf("decoded shape: got %dx%d, %d bytes", frame.Width, frame.Height, len(frame.Data))
+		}
+	}
+	if frames[1].Data[2] < 140 || frames[1].Data[2] > 160 || frames[0].Data[2] > 20 {
+		t.Fatalf("decoded colors/order: got blue %d, %d, want approximately 10, 150", frames[0].Data[2], frames[1].Data[2])
+	}
+	if _, _, err := DecodeVideo([]byte("invalid video"), 0, 0); err == nil {
+		t.Fatal("invalid video accepted")
+	}
+	t.Run("soundtrack", func(t *testing.T) {
+		ffmpeg, err := exec.LookPath("ffmpeg")
+		if err != nil {
+			t.Skip("ffmpeg not available to construct PCM AVI fixture")
+		}
+		output := filepath.Join(t.TempDir(), "audio.avi")
+		cmd := exec.Command(ffmpeg, "-v", "error", "-i", path, "-f", "lavfi", "-i", "aevalsrc=0.25|-0.5:s=8000:d=0.375", "-c:v", "copy", "-c:a", "pcm_f32le", "-shortest", output)
+		if log, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("constructing audio fixture: %v: %s", err, log)
+		}
+		data, err := os.ReadFile(output)
+		if err != nil {
+			t.Fatal(err)
+		}
+		frames, audio, err := DecodeVideo(data, 0, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(frames) != 2 || audio.SampleRate != 8000 || audio.Channels != 2 || audio.SampleCount() != 2000 {
+			t.Fatalf("soundtrack: got %d frames, %d Hz, %d channels, %d samples", len(frames), audio.SampleRate, audio.Channels, audio.SampleCount())
+		}
+		if audio.Data[0] != .25 || audio.Data[1] != -.5 || audio.Data[len(audio.Data)-1] != -.5 {
+			t.Fatalf("soundtrack copy/interleave: got %g, %g, ... %g", audio.Data[0], audio.Data[1], audio.Data[len(audio.Data)-1])
+		}
+	})
+}
+
+func TestVideoFrameCount(t *testing.T) {
+	testSetup(t)
+	model := os.Getenv("MALINA_WAN_TEST_MODEL")
+	if model == "" {
+		t.Skip("MALINA_WAN_TEST_MODEL not set; skipping Wan frame alignment")
+	}
+	if _, err := os.Stat(model); err != nil {
+		t.Fatal(err)
+	}
+	ctx, err := NewContext(ContextParamsInit())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer FreeContext(ctx)
+	params := ContextParamsInit()
+	params.DiffusionModelPath = model
+	for _, requested := range []int32{6, 9, 10} {
+		want := map[int32]int32{6: 9, 9: 9, 10: 13}[requested]
+		got, err := VideoFrameCount(ctx, &params, requested)
+		if err != nil || got != want {
+			t.Fatalf("frame alignment for %d: got %d, %v, want %d", requested, got, err, want)
+		}
+	}
+	if err := SetContextModelOptions(ctx, params); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := VideoFrameCount(ctx, nil, 6); err != nil || got != 9 {
+		t.Fatalf("context model frame count: got %d, %v, want 9", got, err)
+	}
+	if _, err := VideoFrameCount(ctx, nil, 0); err == nil {
+		t.Fatal("zero frame request accepted")
 	}
 }
 

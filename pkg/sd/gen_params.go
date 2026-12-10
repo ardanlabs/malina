@@ -116,5 +116,8 @@ func GenerateImages(ctx Context, params ImgGenParams) ([]SDImage, error) {
 	if err := o.fields(params, ImgGenParamsInit(), ""); err != nil {
 		return nil, err
 	}
+	if err := applyContextProgress(ctx); err != nil {
+		return nil, err
+	}
 	return callImageArray(generateImageFunc, unsafe.Pointer(&ctx), unsafe.Pointer(&o.ptr))
 }

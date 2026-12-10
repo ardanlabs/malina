@@ -241,7 +241,8 @@ func TestGenerationProgressSD15(t *testing.T) {
 		events = append(events, event)
 		mu.Unlock()
 	}
-	if err := SetGenerationProgressCallback(ctx, callback); err != nil {
+	options := ProgressOptions{PreviewMode: PreviewVAE, Interval: -2, Denoised: true}
+	if err := SetGenerationProgressCallbackWithOptions(ctx, callback, options); err != nil {
 		t.Fatalf("SetGenerationProgressCallback: %v", err)
 	}
 	params := ImgGenParamsInit()
@@ -249,14 +250,10 @@ func TestGenerationProgressSD15(t *testing.T) {
 	params.Width, params.Height = 64, 64
 	params.Steps = 2
 	params.Seed = 42
+	params.BatchCount = 2
 	// Native progress must report the four-step schedule, not echo Steps=2.
 	params.CustomSigmas = []float32{14, 8, 3, 1, 0}
-	for _, pass := range []int32{1, 2, 1} {
-		if pass == 1 {
-			if err := SetGenerationProgressCallback(ctx, callback); err != nil {
-				t.Fatalf("reset callback: %v", err)
-			}
-		}
+	for run := range 3 {
 		mu.Lock()
 		events = nil
 		mu.Unlock()
@@ -266,17 +263,32 @@ func TestGenerationProgressSD15(t *testing.T) {
 		mu.Lock()
 		captured := append([]GenerationProgress(nil), events...)
 		mu.Unlock()
-		var completed bool
+		var completed, timed, previewed, loaded bool
+		var passes uint32
 		for _, event := range captured {
+			if event.Stage == "loading" && event.BytesProcessed > 0 && event.ElapsedSeconds > 0 {
+				loaded = true
+			}
 			if event.Stage == "sampling" {
-				if event.SamplePass != pass || event.Total != 4 || event.Unit != "steps" {
-					t.Errorf("sampling event: got %+v, want pass %d, total 4, unit steps", event, pass)
+				if (event.SamplePass != 1 && event.SamplePass != 2) || event.Total != 4 || event.Unit != "steps" {
+					t.Errorf("sampling event: got %+v, want pass 1 or 2, total 4, unit steps", event)
 				}
+				passes |= 1 << uint32(event.SamplePass)
 				completed = completed || event.Completed == 4
+				timed = timed || event.StepSeconds > 0
+				if len(event.Denoised) > 0 {
+					previewed = true
+					if event.Completed != 2 || len(event.Noisy) != 0 || len(event.Denoised[0].Data) != 64*64*3 {
+						t.Errorf("selected preview: got step %d, noisy %d, pixels %d", event.Completed, len(event.Noisy), len(event.Denoised[0].Data))
+					}
+				}
 			}
 		}
-		if !completed {
-			t.Fatalf("missing completed sampling event: %+v", captured)
+		if !completed || !timed || !previewed || passes != 6 {
+			t.Fatalf("sampling results: completed %t, timed %t, previewed %t, passes mask %d", completed, timed, previewed, passes)
+		}
+		if run == 0 && !loaded {
+			t.Fatal("missing native loading byte/timing payload")
 		}
 	}
 	if err := SetGenerationProgressCallback(ctx, nil); err != nil {

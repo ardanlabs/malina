@@ -34,6 +34,8 @@ download-models-all: download-models
 	go run . model pull -y z-image-turbo-controlnet-union
 	go run . model pull -y qwen-image-2.1
 	go run . model pull -y flux2-klein-base-4b
+	go run . model pull -y nucleus-image
+	go run . model pull -y fastwan2.2-ti2v-5b
 
 # License-gated bundles are separate and never downloaded by the targets above.
 # Accept the upstream Hugging Face terms and set HF_TOKEN first.
