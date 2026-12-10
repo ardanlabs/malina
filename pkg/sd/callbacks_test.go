@@ -14,12 +14,12 @@ func TestPreviewTrampolineCopiesFrames(t *testing.T) {
 	}
 	defer freeTensor(tensor)
 	rawFrames := []uintptr{tensor}
-	step := int32(4)
-	count := int32(len(rawFrames))
-	frames := &rawFrames[0]
-	noisy := uint8(1)
-	var data unsafe.Pointer
-	arguments := [5]unsafe.Pointer{unsafe.Pointer(&step), unsafe.Pointer(&count), unsafe.Pointer(&frames), unsafe.Pointer(&noisy), unsafe.Pointer(&data)}
+	payload := cSamplingProgress{SamplePass: 2, StepSeconds: .25, Noisy: cProgressFrames{Count: 1, Frames: &rawFrames[0]}}
+	stage := append([]byte("sampling"), 0)
+	event := cGenerationProgress{Stage: &stage[0], Completed: 4, Total: 7, StageData: unsafe.Pointer(&payload)}
+	raw := &event
+	var data uintptr
+	arguments := [2]unsafe.Pointer{unsafe.Pointer(&raw), unsafe.Pointer(&data)}
 
 	var got []SDImage
 	callbacksMu.Lock()
@@ -40,7 +40,7 @@ func TestPreviewTrampolineCopiesFrames(t *testing.T) {
 		callbacksMu.Unlock()
 	})
 
-	previewTrampoline(nil, nil, &arguments[0], nil)
+	generationProgressTrampoline(nil, nil, &arguments[0], nil)
 	pixels[0] = 99
 
 	if len(got) != 1 {

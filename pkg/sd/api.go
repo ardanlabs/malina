@@ -25,6 +25,7 @@ var (
 
 	commitFunc            ffi.Fun
 	listDevicesFunc       ffi.Fun
+	deviceMemoryFunc      ffi.Fun
 	addRPCServersFunc     ffi.Fun
 	convertFunc           ffi.Fun
 	convertComponentsFunc ffi.Fun
@@ -48,6 +49,7 @@ func loadExtendedFuncs(lib ffi.Lib) {
 
 	commitFunc = prepOptional(lib, "sd_commit", &ffi.TypePointer)
 	listDevicesFunc = prepOptional(lib, "sd_list_devices", &ffi.TypeUint64, &ffi.TypePointer, &ffi.TypeUint64)
+	deviceMemoryFunc = prepOptional(lib, "sd_device_memory", &ffi.TypeUint8, &ffi.TypePointer, &ffi.TypePointer, &ffi.TypePointer)
 	addRPCServersFunc = prepOptional(lib, "sd_add_rpc_servers", &ffi.TypeUint8, &ffi.TypePointer)
 	convertFunc = prepOptional(lib, "convert", &ffi.TypeUint8, &ffi.TypePointer, &ffi.TypePointer, &ffi.TypePointer, &ffi.TypeSint32, &ffi.TypePointer, &ffi.TypeUint8)
 	convertComponentsFunc = prepOptional(lib, "convert_with_components", &ffi.TypeUint8, &ffi.TypePointer, &ffi.TypePointer, &ffi.TypePointer, &ffi.TypePointer, &ffi.TypePointer, &ffi.TypePointer, &ffi.TypePointer, &ffi.TypeSint32, &ffi.TypePointer, &ffi.TypeUint8, &ffi.TypeSint32, &ffi.TypePointer, &ffi.TypeSint32)
@@ -177,6 +179,12 @@ func LoraApplyModeName(value LoraApplyMode) (string, error) {
 
 // ParseLoraApplyMode converts a stable-diffusion.cpp LoRA mode name.
 func ParseLoraApplyMode(value string) (LoraApplyMode, error) {
+	switch value {
+	case "immediately":
+		value = "merge"
+	case "at_runtime":
+		value = "forward"
+	}
 	result, err := parseEnum(value, loraNames)
 	return LoraApplyMode(result), err
 }
@@ -401,6 +409,27 @@ func ListDevices() ([]Device, error) {
 		devices = append(devices, Device{Name: name, Description: description})
 	}
 	return devices, nil
+}
+
+// DeviceMemory returns backend estimates of free and total bytes for a name
+// from ListDevices. Both can be zero when the backend cannot report memory.
+// An unknown device returns an error.
+func DeviceMemory(device string) (free, total uint64, err error) {
+	if deviceMemoryFunc == (ffi.Fun{}) {
+		return 0, 0, unsupported("sd_device_memory")
+	}
+	var refs cStringRefs
+	name, err := refs.addPointer(device)
+	if err != nil {
+		return 0, 0, err
+	}
+	freeOut, totalOut := &free, &total
+	ok := callBool(deviceMemoryFunc, unsafe.Pointer(&name), unsafe.Pointer(&freeOut), unsafe.Pointer(&totalOut))
+	runtime.KeepAlive(refs)
+	if !ok {
+		return 0, 0, fmt.Errorf("device memory: unknown device %q", device)
+	}
+	return free, total, nil
 }
 
 // Convert converts a checkpoint using stable-diffusion.cpp.

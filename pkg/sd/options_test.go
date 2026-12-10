@@ -52,6 +52,15 @@ func TestEnumAdapters(t *testing.T) {
 			t.Errorf("alias %q: got %v, %v, want %v", tc.value, got, err, tc.want)
 		}
 	}
+	for _, tc := range []struct {
+		name string
+		want LoraApplyMode
+	}{{"merge", LoraApplyMerge}, {"immediately", LoraApplyMerge}, {"forward", LoraApplyForward}, {"at_runtime", LoraApplyForward}} {
+		got, err := ParseLoraApplyMode(tc.name)
+		if err != nil || got != tc.want {
+			t.Errorf("LoRA alias %q: got %v, %v, want %v", tc.name, got, err, tc.want)
+		}
+	}
 }
 
 func TestOptionFieldKeysAgainstNative(t *testing.T) {

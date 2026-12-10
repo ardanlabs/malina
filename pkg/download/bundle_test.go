@@ -49,7 +49,7 @@ func TestBundleByName(t *testing.T) {
 
 func TestBundleNames(t *testing.T) {
 	got := BundleNames()
-	want := []string{"adetailer-face-yolov8n", "animatediff-sd1.5", "controlnet-canny-sd1.5", "controlnet-union-sdxl", "flux2-klein-4b", "flux2-klein-9b", "flux2-klein-base-4b", "kandinsky-imagesr-2.0", "llada-image-turbo", "moss-image-edit-hq", "moss-image-sft", "qwen-image-2.1", "realesrgan-x4-anime", "sd-1.5", "sdxl-base-1.0", "wan2.2-s2v-14b", "z-image-turbo", "z-image-turbo-controlnet-union"}
+	want := []string{"adetailer-face-yolov8n", "animatediff-sd1.5", "controlnet-canny-sd1.5", "controlnet-union-sdxl", "fastwan2.2-ti2v-5b", "flux2-klein-4b", "flux2-klein-9b", "flux2-klein-base-4b", "kandinsky-imagesr-2.0", "llada-image-turbo", "moss-image-edit-hq", "moss-image-sft", "nucleus-image", "qwen-image-2.1", "realesrgan-x4-anime", "sd-1.5", "sdxl-base-1.0", "wan2.2-s2v-14b", "z-image-turbo", "z-image-turbo-controlnet-union"}
 	if len(got) != len(want) {
 		t.Fatalf("BundleNames: got %v, want %v", got, want)
 	}
@@ -75,6 +75,24 @@ func TestBundleShapes(t *testing.T) {
 		license string
 		files   []wantFile
 	}{
+		{
+			name:    "nucleus-image",
+			license: "Apache-2.0",
+			files: []wantFile{
+				{RoleDiffusion, "Nucleus-Image-Q5_1.gguf"},
+				{RoleLLM, "Qwen3VL-8B-Instruct-Q4_K_M.gguf"},
+				{RoleVAE, "qwen_image_vae.safetensors"},
+			},
+		},
+		{
+			name:    "fastwan2.2-ti2v-5b",
+			license: "Apache-2.0",
+			files: []wantFile{
+				{RoleDiffusion, "fastwan2.2-ti2v-5b.safetensors"},
+				{RoleVAE, "wan2.2_vae.safetensors"},
+				{RoleT5XXL, "umt5-xxl-encoder-Q4_K_M.gguf"},
+			},
+		},
 		{
 			name:  "sd-1.5",
 			gated: false,

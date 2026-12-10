@@ -147,11 +147,16 @@ func TestUpscaleImage(t *testing.T) {
 		t.Fatalf("GetUpscalerModelScale: got %d, want 4", modelScale)
 	}
 
-	ctx, err := NewUpscalerContext(modelPath, false, NumPhysicalCores(), 0, "", "")
+	ctx, err := NewUpscalerContext(modelPath, false, NumPhysicalCores(), 4, "", "")
 	if err != nil {
 		t.Fatalf("NewUpscalerContext: %v", err)
 	}
 	defer FreeUpscalerContext(ctx)
+
+	var events []GenerationProgress
+	if err := SetUpscalerProgressCallback(ctx, func(event GenerationProgress) { events = append(events, event) }, ProgressOptions{}); err != nil {
+		t.Fatal(err)
+	}
 
 	factor, err := GetUpscaleFactor(ctx)
 	if err != nil {
@@ -176,6 +181,16 @@ func TestUpscaleImage(t *testing.T) {
 	}
 	if images[0].Width != input.Width*uint32(factor) || images[0].Height != input.Height*uint32(factor) {
 		t.Errorf("upscaled dimensions: got %dx%d, want %dx%d", images[0].Width, images[0].Height, input.Width*uint32(factor), input.Height*uint32(factor))
+	}
+	var completed bool
+	for _, event := range events {
+		completed = completed || (event.Stage == "tiling" && event.Total > 1 && event.Completed == event.Total)
+	}
+	if !completed {
+		t.Fatalf("missing completed upscaler progress: %+v", events)
+	}
+	if err := SetUpscalerProgressCallback(ctx, nil, ProgressOptions{}); err != nil {
+		t.Fatal(err)
 	}
 	replayCtx, err := NewContext(ContextParamsInit())
 	if err != nil {

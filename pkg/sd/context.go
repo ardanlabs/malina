@@ -185,6 +185,7 @@ func FreeContext(ctx Context) {
 	clearPromptImage(ctx)
 	progressMu.Lock()
 	delete(generationProgressHandlers, ctx)
+	delete(generationProgressOptions, ctx)
 	progressMu.Unlock()
 }
 

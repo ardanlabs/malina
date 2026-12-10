@@ -35,26 +35,14 @@ Sometimes there are breaking changes to stable-diffusion.cpp that require an upd
 
 | stable-diffusion.cpp | malina      | Linux prebuilt requirements                                        |
 | -------------------- | ----------- | ------------------------------------------------------------------ |
+| master-1218-1f84309  | 1.2.7       | CPU/Vulkan/ROCm: Ubuntu 24.04 builds                               |
 | master-1171-f93d45b  | 1.2.6       | CPU/Vulkan: Ubuntu 26.04 (glibc ≥2.43); ROCm archive: Ubuntu 24.04 |
 | master-1122-3b12781  | 1.2.4-1.2.5 | CPU/Vulkan: Ubuntu 26.04 (glibc ≥2.43); ROCm archive: Ubuntu 24.04 |
-| master-1106-532d2c1  | 1.2.3       | CPU/Vulkan: Ubuntu 26.04 (glibc ≥2.43); ROCm archive: Ubuntu 24.04 |
-
-Malina 1.2.6 requires the tagged-union DGL input ABI in `master-1171-f93d45b`,
-on top of the opaque-options/tensor/result C API. Its native library is not
-interchangeable with 1.2.5 or earlier. Existing public Go signatures and image
-inputs remain supported. Upgrade Malina and its verified libraries together:
 
 ```shell
-$ go install github.com/ardanlabs/malina@v1.2.6
+$ go install github.com/ardanlabs/malina@v1.2.7
 $ malina install -u -lib ./lib
 ```
-
-`sd.RunDGLWithInputs(ctx, source, map[string]any{...})` additionally accepts
-named `sd.SDImage`, `string`, and `[]byte` inputs. Strings are NUL-terminated
-(embedded NUL is rejected); byte slices may contain NUL, so encoded images can
-be passed directly to `image::decode`. Empty strings and byte slices are valid.
-Like `RunDGL`, this executes trusted code with process file permissions, is not
-a sandbox, and returns Go-owned flat tensors rather than structured/byte outputs.
 
 ## Owner Information
 
@@ -129,6 +117,7 @@ do not represent runtime memory requirements.
 | `moss-image-sft`                 | Text-to-image generation with MOSS-Image                                   |   9.4 GB |
 | `moss-image-edit-hq`             | Instruction-based MOSS SFT image editing with armV5 LoRA and vision        |  10.8 GB |
 | `llada-image-turbo`              | Text-to-image generation and image editing                                 |  20.2 GB |
+| `nucleus-image`                  | Sparse MoE text-to-image; Q5_1 diffusion and Qwen3-VL encoder; Apache-2.0  |  18.0 GB |
 | `qwen-image-2.1`                 | Generation and reference-image editing; research/evaluation license        |  11.2 GB |
 | `flux2-klein-base-4b`            | Undistilled FLUX generation and reference-image editing; Apache-2.0        |   5.3 GB |
 | `flux2-klein-4b`                 | Compact FLUX image generation; license-gated                               |   5.3 GB |
@@ -140,6 +129,7 @@ do not represent runtime memory requirements.
 | `adetailer-face-yolov8n`         | Detect and refine faces                                                    |   1.6 GB |
 | `animatediff-sd1.5`              | Generate video with AnimateDiff                                            |   2.4 GB |
 | `wan2.2-s2v-14b`                 | Audio-conditioned video generation                                         |  18.4 GB |
+| `fastwan2.2-ti2v-5b`             | Three-step text/image-to-video with Wan2.2 TI2V; Apache-2.0                |  15.1 GB |
 
 List the catalog and download a bundle:
 
@@ -150,11 +140,11 @@ $ malina model pull sd-1.5
 
 Bulk download commands:
 
-| Command | Bundles |
-| --- | --- |
-| `make download-models` | All 9 test fixtures: SD 1.5, SDXL, ControlNet Canny, SDXL ControlNet Union, Real-ESRGAN, ADetailer, AnimateDiff, MOSS HQ editing, and ImageSR |
-| `make download-models-all` | All 16 ungated catalog bundles, including the test fixtures; a large download |
-| `make download-models-gated` | Only the 2 license-gated bundles listed below; requires prior upstream approval and `HF_TOKEN` |
+| Command                      | Bundles                                                                                                                                       |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make download-models`       | All 9 test fixtures: SD 1.5, SDXL, ControlNet Canny, SDXL ControlNet Union, Real-ESRGAN, ADetailer, AnimateDiff, MOSS HQ editing, and ImageSR |
+| `make download-models-all`   | All 18 ungated catalog bundles, including the test fixtures; a large download                                                                 |
+| `make download-models-gated` | Only the 2 license-gated bundles listed below; requires prior upstream approval and `HF_TOKEN`                                                |
 
 After `make download-models`, `make test` and `make test-race` configure all
 nine fixtures automatically. `make pull-test-assets` installs the native
@@ -203,7 +193,20 @@ DGL script. See the [ImageSR example](examples/kandinsky-imagesr/main.go) below.
 This is a diffusion upscaler, not a Real-ESRGAN-style model for
 `NewUpscalerContext` or `GenerateImage`.
 
-Other new upstream candidates were reviewed but not curated: MiniMax-H3
+`nucleus-image` and `fastwan2.2-ti2v-5b` pin complete Apache-2.0 component sets
+to immutable upstream revisions and use existing diffusion/encoder/VAE roles.
+They are opt-in outside `make download-models-all`; their weights were not
+available for local generation validation. Nucleus uses `DiffusionModelPath`,
+`LLMPath`, and `VAEPath`; upstream demonstrates 24 Euler steps and CFG 4.5.
+FastWan uses `DiffusionModelPath`, `T5XXLPath`, and `VAEPath`. In `VideoGenParams`,
+set `Sample.Method = SampleLCM`, `Sample.Steps = 3`,
+`Sample.Guidance.TextCFG = 1`, and `Sample.CustomSigmas = []float32{1, .757, .522, 0}`.
+Use Wan2.2's flow prediction and VAE, not the Wan2.1 VAE. Ideogram 4.6 dev was
+reviewed but not curated because its official weights require Hugging Face
+access-term acceptance and custom licensing. No gated model was used for
+tests or benchmarks.
+
+Earlier upstream candidates were reviewed but not curated: MiniMax-H3
 ClipProj variants are experimental, encoder-specific adapters rather than a
 self-contained bundle; pi-H3 audio/video generation needs custom DGL weight
 overrides and a separate audio VAE with no existing bundle role. Both require

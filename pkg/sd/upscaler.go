@@ -17,8 +17,10 @@ type ADetailerContext uintptr
 
 var newUpscalerCtxFunc, freeUpscalerCtxFunc, upscaleFunc, getUpscaleFactorFunc, getUpscalerScaleFunc ffi.Fun
 var newADetailerCtxFunc, freeADetailerCtxFunc, adetailImageFunc ffi.Fun
+var upscalerProgressFunc ffi.Fun
 
 func loadUpscalerFuncs(lib ffi.Lib) {
+	upscalerProgressFunc = prepOptional(lib, "sd_upscaler_set_progress_callback", &ffi.TypeSint32, &ffi.TypePointer, &ffi.TypePointer, &ffi.TypePointer, &ffi.TypePointer)
 	newUpscalerCtxFunc = prepOptional(lib, "sd_upscaler_create", &ffi.TypeSint32, &ffi.TypePointer, &ffi.TypePointer)
 	freeUpscalerCtxFunc = prepOptional(lib, "sd_upscaler_free", &ffi.TypeVoid, &ffi.TypePointer)
 	upscaleFunc = prepOptional(lib, "sd_upscale", &ffi.TypeSint32, &ffi.TypePointer, &ffi.TypePointer, &ffi.TypePointer)
@@ -72,7 +74,18 @@ func createPostprocessor(purpose string, fn ffi.Fun, values Options) (uintptr, e
 func FreeUpscalerContext(ctx UpscalerContext) {
 	if ctx != 0 {
 		freeUpscalerCtxFunc.Call(nil, unsafe.Pointer(&ctx))
+		progressMu.Lock()
+		delete(generationProgressHandlers, Context(ctx))
+		delete(generationProgressOptions, Context(ctx))
+		progressMu.Unlock()
 	}
+}
+
+// SetUpscalerProgressCallback installs synchronous upscaling/loading events.
+// Register/clear only while ctx is idle. Nil clears the callback; freeing ctx
+// releases its Go handler. ConsoleProgress also enables native terminal output.
+func SetUpscalerProgressCallback(ctx UpscalerContext, callback GenerationProgressCallback, options ProgressOptions) error {
+	return setContextProgress(upscalerProgressFunc, Context(ctx), callback, options)
 }
 
 // GetUpscaleFactor returns the loaded model's actual scale.
