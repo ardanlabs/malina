@@ -35,12 +35,12 @@ Sometimes there are breaking changes to stable-diffusion.cpp that require an upd
 
 | stable-diffusion.cpp | malina      | Linux prebuilt requirements                                        |
 | -------------------- | ----------- | ------------------------------------------------------------------ |
+| master-1254-25168e5  | 1.2.8       | CPU/Vulkan/ROCm: Ubuntu 24.04 builds                               |
 | master-1218-1f84309  | 1.2.7       | CPU/Vulkan/ROCm: Ubuntu 24.04 builds                               |
 | master-1171-f93d45b  | 1.2.6       | CPU/Vulkan: Ubuntu 26.04 (glibc ≥2.43); ROCm archive: Ubuntu 24.04 |
-| master-1122-3b12781  | 1.2.4-1.2.5 | CPU/Vulkan: Ubuntu 26.04 (glibc ≥2.43); ROCm archive: Ubuntu 24.04 |
 
 ```shell
-$ go install github.com/ardanlabs/malina@v1.2.7
+$ go install github.com/ardanlabs/malina@v1.2.8
 $ malina install -u -lib ./lib
 ```
 
@@ -99,6 +99,10 @@ result pixels, audio, and generation metadata into Go-owned values before
 releasing the native result with its matching library allocator.
 The Go API supports image and video generation, image editing, ControlNet,
 upscaling, and explicit DGL workflows for face refinement and AnimateDiff.
+After loading the library, `sd.ReadMediaMetadata(encoded, includeRaw)` returns
+JSON describing an image or video, including any embedded DGL source, without
+loading a model or executing the source. Treat embedded programs as untrusted.
+Older libraries without this reader return `sd.ErrUnsupportedAPI` wrapped in an error.
 See the [API reference](https://pkg.go.dev/github.com/ardanlabs/malina/pkg/sd)
 for integration details.
 
@@ -114,14 +118,14 @@ do not represent runtime memory requirements.
 | `sdxl-base-1.0`                  | Higher-quality image generation with Stable Diffusion XL                   |   6.9 GB |
 | `controlnet-union-sdxl`          | SDXL base with multi-task ControlNet Union; set `ImgGenParams.ControlType` |   9.5 GB |
 | `z-image-turbo`                  | Fast text-to-image generation                                              |   6.7 GB |
+| `mage-flow-turbo`                | Four-step text-to-image with Mage-Flow INT8 and Qwen3-VL 4B                |   7.0 GB |
+| `mage-flow-edit-turbo`           | Four-step editing with one or more reference images                        |   7.8 GB |
+| `minit2i-b-16`                   | Text-to-image with MiniT2I B/16 and FLAN-T5 Large                          |   4.2 GB |
 | `moss-image-sft`                 | Text-to-image generation with MOSS-Image                                   |   9.4 GB |
 | `moss-image-edit-hq`             | Instruction-based MOSS SFT image editing with armV5 LoRA and vision        |  10.8 GB |
 | `llada-image-turbo`              | Text-to-image generation and image editing                                 |  20.2 GB |
 | `nucleus-image`                  | Sparse MoE text-to-image; Q5_1 diffusion and Qwen3-VL encoder; Apache-2.0  |  18.0 GB |
-| `qwen-image-2.1`                 | Generation and reference-image editing; research/evaluation license        |  11.2 GB |
 | `flux2-klein-base-4b`            | Undistilled FLUX generation and reference-image editing; Apache-2.0        |   5.3 GB |
-| `flux2-klein-4b`                 | Compact FLUX image generation; license-gated                               |   5.3 GB |
-| `flux2-klein-9b`                 | Larger FLUX image generation; license-gated                                |    16 GB |
 | `controlnet-canny-sd1.5`         | Guide image generation with Canny edges                                    |   2.3 GB |
 | `z-image-turbo-controlnet-union` | Guide Z-Image generation with supplied control maps                        |  13.4 GB |
 | `realesrgan-x4-anime`            | Enlarge anime-style images 4×                                              |    18 MB |
@@ -138,53 +142,66 @@ $ malina model list
 $ malina model pull sd-1.5
 ```
 
-Bulk download commands:
+Make download commands:
 
 | Command                      | Bundles                                                                                                                                       |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make download-model-mage-flow-turbo` | One bundle by name. Replace `mage-flow-turbo` with any catalog name. |
 | `make download-models`       | All 9 test fixtures: SD 1.5, SDXL, ControlNet Canny, SDXL ControlNet Union, Real-ESRGAN, ADetailer, AnimateDiff, MOSS HQ editing, and ImageSR |
-| `make download-models-all`   | All 18 ungated catalog bundles, including the test fixtures; a large download                                                                 |
-| `make download-models-gated` | Only the 2 license-gated bundles listed below; requires prior upstream approval and `HF_TOKEN`                                                |
+| `make download-models-all`   | All 20 catalog bundles, including the test fixtures; a large download                                                                        |
 
 After `make download-models`, `make test` and `make test-race` configure all
 nine fixtures automatically. `make pull-test-assets` installs the native
 libraries as well as these test bundles. The bulk targets reuse existing
 complete downloads.
 
-Bundles are stored under `~/.kronk/malina-models/<bundle>/`. Review the
-license shown by `malina model list` before use. For license-gated bundles,
-accept the upstream Hugging Face terms and set `HF_TOKEN` before downloading.
+For release validation on a Mac with enough memory and disk, run:
 
-**License-gated bundles (excluded from both ungated download targets):**
-
-- `flux2-klein-4b` — FLUX Non-Commercial; approximately 5.3 GB.
-- `flux2-klein-9b` — FLUX Non-Commercial; approximately 16 GB.
-
-Download gating and license restrictions are separate: the new
-`flux2-klein-base-4b` and `qwen-image-2.1` bundles are both ungated, but only
-the former is Apache-2.0. Qwen Image 2.1's [Qwen Research license](https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE)
-permits research/evaluation only; commercial use requires a separate license.
-Both gated FLUX bundles carry non-commercial terms. In particular,
-`download-models-all` includes Qwen Image 2.1 but does not grant commercial
-usage rights; review its research/evaluation restriction before use.
-
-Both new bundles pin every component to an immutable Hugging Face revision
-and are opt-in (not included in `make download-models`):
-
-```shell
-$ malina model pull flux2-klein-base-4b
-$ malina model pull qwen-image-2.1
+```sh
+make download-models-all
+make test-all MALINA_LIB="$PWD/lib"
+make bench-all MALINA_LIB="$PWD/lib" BENCHTIME=1x
 ```
 
-Load each manifest's `diffusion`, `llm`, and `vae` files into the matching
-`sd.ContextParams` paths. For Qwen editing, also set `LLMVisionPath` from
-`llm_vision`; the bundle includes the vision projector. Pass reference images
-through `sd.ImgGenParams.RefImages` rather than `InitImage` for instruction-based
-editing. Start with 20 steps and CFG 4 for Klein Base (not the distilled
-model's 4-step settings), or 20 Euler steps and CFG 6 for Qwen Image 2.1.
-Qwen output dimensions must be divisible by 32, and its dedicated 2.1 VAE
-cannot be replaced with the older Qwen Image VAE. These bundles use the existing
-generation API; they do not add new embedded DGL workflows or example programs.
+`test-all` runs the nine core fixtures plus real image and video generation
+for the other eleven bundles. Missing fixtures fail the run. `bench-all` adds
+those eleven workloads to the three historical `make bench` measurements.
+
+GitHub Actions keeps the primary checks model-free. Linux runs separate CPU
+jobs for ControlNet Canny, Real-ESRGAN, ADetailer, and AnimateDiff. Windows
+runs only Real-ESRGAN and ControlNet Canny on CPU.
+
+Malina stores bundles under `~/.kronk/malina-models/<bundle>/`. To use another
+directory, pass the same `MODELS_DIR` to the Make download and test targets.
+All catalog bundles are ungated. Check `malina model info <name>` for each
+bundle's license before use.
+
+On macOS, `sd.NewContext` and `sd.SetContextModelOptions` use `te=cpu` when
+you configure `AudioEncoderPath` for Wan S2V and the encoders would default
+to Metal. This avoids a [Wav2Vec2 crash](https://github.com/leejet/stable-diffusion.cpp/issues/2629).
+Malina logs a warning when it applies the fallback. Text and audio encoding
+can take longer, but diffusion and VAE placement stay unchanged. An explicit
+text encoder assignment takes precedence. **Forcing `te=MTL0` can crash the
+process.** The native Wan loader uses `te` for both encoders, so setting
+`audio_encoder=cpu` alone does not select the audio device.
+
+Separately, Malina disables batched CFG for Metal diffusion to avoid
+[white images from group normalization](https://github.com/leejet/stable-diffusion.cpp/issues/2149).
+
+For `flux2-klein-base-4b`, load the manifest's `diffusion`, `llm`, and `vae`
+files into the matching `sd.ContextParams` paths. This is the undistilled
+model. Start with 20 steps and CFG 4. For editing, pass reference images
+through `sd.ImgGenParams.RefImages` rather than `InitImage`.
+
+For `mage-flow-turbo` and `mage-flow-edit-turbo`, set `DiffusionModelPath`,
+`LLMPath`, and `VAEPath` from the manifest. Start with four Euler steps, CFG 1,
+and dimensions divisible by 16. For editing, also set `LLMVisionPath` and
+pass one or more images in `ImgGenParams.RefImages`. The two bundles store
+separate copies of the same Qwen3-VL encoder and Mage VAE.
+
+For `minit2i-b-16`, set `DiffusionModelPath` and point `T5XXLPath` at the
+FLAN-T5 Large encoder. Leave `VAEPath` empty. Upstream recommends 512×512,
+100 Euler steps and CFG 6. The small download does not imply fast generation.
 
 `kandinsky-imagesr-2.0` is ungated, opt-in, and pins its transformer and FLUX
 VAE to one immutable upstream revision. Its embedded workflow and
@@ -205,6 +222,11 @@ Use Wan2.2's flow prediction and VAE, not the Wan2.1 VAE. Ideogram 4.6 dev was
 reviewed but not curated because its official weights require Hugging Face
 access-term acceptance and custom licensing. No gated model was used for
 tests or benchmarks.
+
+The new Krea2 reference and identity templates require specific LoRAs and
+Qwen3-VL conditioning. Pika H3 Flex pairs each adapter with a matching
+MiniMax-H3 transformer and separate audio and video VAEs. Malina has no
+embedded workflows for those templates or bundle role for the audio VAE.
 
 Earlier upstream candidates were reviewed but not curated: MiniMax-H3
 ClipProj variants are experimental, encoder-specific adapters rather than a

@@ -15,10 +15,10 @@ var InstallCmd = &cli.Command{
 	Usage: "Install stable-diffusion.cpp libraries used by malina",
 	Flags: []cli.Flag{
 		&cli.StringFlag{
-			Name:    "version",
-			Aliases: []string{"v"},
-			Usage:   `version of stable-diffusion.cpp to install (VERSION or VERSION@sha256:<manifest-digest>; default is the authenticated malina-pinned version, pass "latest" to query the GitHub releases API)`,
-			Value:   "",
+			Name:        "version",
+			Aliases:     []string{"v"},
+			Usage:       `version of stable-diffusion.cpp to install (VERSION or VERSION@sha256:<manifest-digest>; default is the authenticated malina-pinned version, pass "latest" to query the GitHub releases API)`,
+			DefaultText: download.DefaultSDVersion,
 		},
 		&cli.StringFlag{
 			Name:        "lib",

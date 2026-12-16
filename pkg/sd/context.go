@@ -28,7 +28,7 @@ type ContextParams struct {
 	EmbeddingsConnectorsPath    string
 	VAEPath                     string
 	AudioVAEPath                string
-	AudioEncoderPath            string
+	AudioEncoderPath            string // Wan S2V uses CPU text and audio encoding by default on Metal.
 	TAESDPath                   string
 	ControlNetPath              string
 	Embeddings                  []Embedding
@@ -109,17 +109,8 @@ func NewContext(params ContextParams) (Context, error) {
 		return 0, err
 	}
 	defer o.free()
-	if err := o.fields(params, ContextParamsInit(), ""); err != nil {
+	if err := o.contextFields(params); err != nil {
 		return 0, err
-	}
-	backend := params.Backend
-	if value, ok := params.Options["backend"].(string); ok {
-		backend = value
-	}
-	if metalDiffusionBackend(backend) {
-		if err := o.set("batched_cfg", false); err != nil {
-			return 0, err
-		}
 	}
 	var handle Context
 	out := &handle
@@ -129,8 +120,37 @@ func NewContext(params ContextParams) (Context, error) {
 	return handle, nil
 }
 
-func metalDiffusionBackend(assignment string) bool {
+func (o *nativeOptions) contextFields(params ContextParams) error {
+	if err := o.fields(params, ContextParamsInit(), ""); err != nil {
+		return err
+	}
+	backend, disableBatchedCFG := metalOverrides(params, runtime.GOOS == "darwin")
+	// https://github.com/leejet/stable-diffusion.cpp/issues/2149
+	if disableBatchedCFG {
+		if err := o.set("batched_cfg", false); err != nil {
+			return err
+		}
+	}
+	if backend != "" {
+		if err := o.set("backend", backend); err != nil {
+			return err
+		}
+		dispatchLog(LogWarn, "Wan S2V: using CPU text and audio encoding (te=cpu) to avoid a Metal crash in Wav2Vec2 (stable-diffusion.cpp #2629)")
+	}
+	return nil
+}
+
+// metalOverrides returns only the backend assignment to replace, if any.
+func metalOverrides(params ContextParams, darwin bool) (string, bool) {
+	assignment, audioEncoder := params.Backend, params.AudioEncoderPath
+	if v, ok := params.Options["backend"]; ok {
+		assignment, _ = v.(string) // nil explicitly unsets the field.
+	}
+	if v, ok := params.Options["audio_encoder_path"]; ok {
+		audioEncoder, _ = v.(string)
+	}
 	var fallback, diffusion string
+	var explicitTE bool
 	for part := range strings.SplitSeq(strings.ToLower(assignment), ",") {
 		key, value, found := strings.Cut(part, "=")
 		if !found {
@@ -145,17 +165,30 @@ func metalDiffusionBackend(assignment string) bool {
 			fallback = strings.TrimSpace(value)
 		case "diffusion", "model", "unet", "dit":
 			diffusion = strings.TrimSpace(value)
+		case "te", "clip", "text", "textencoder", "textencoders", "conditioner", "cond", "llm", "t5", "t5xxl":
+			explicitTE = true
 		}
 	}
 	if diffusion == "" {
 		diffusion = fallback
 	}
-	switch diffusion {
-	case "", "auto", "default", "gpu":
-		return runtime.GOOS == "darwin"
-	default:
-		return strings.HasPrefix(diffusion, "metal") || strings.HasPrefix(diffusion, "mtl")
+	isMetal := func(device string) bool {
+		switch device {
+		case "", "auto", "default", "gpu":
+			return darwin
+		default:
+			return strings.HasPrefix(device, "metal") || strings.HasPrefix(device, "mtl")
+		}
 	}
+	// Only Wan S2V uses audio_encoder_path. Its Wav2Vec2 loader follows TE,
+	// not the audio backend: https://github.com/leejet/stable-diffusion.cpp/issues/2629
+	if !darwin || audioEncoder == "" || explicitTE || !isMetal(fallback) {
+		return "", isMetal(diffusion)
+	}
+	if assignment != "" {
+		assignment += ","
+	}
+	return assignment + "te=cpu", isMetal(diffusion)
 }
 
 // SetContextModelOptions replaces an idle context's complete model configuration,
@@ -170,7 +203,7 @@ func SetContextModelOptions(ctx Context, params ContextParams) error {
 		return err
 	}
 	defer o.free()
-	if err := o.fields(params, ContextParamsInit(), ""); err != nil {
+	if err := o.contextFields(params); err != nil {
 		return err
 	}
 	return statusCall(setModelOptionsFunc, unsafe.Pointer(&ctx), unsafe.Pointer(&o.ptr))

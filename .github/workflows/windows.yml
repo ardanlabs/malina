@@ -62,3 +62,21 @@ jobs:
       - name: Run sd-encode example
         shell: bash
         run: go run ./examples/sd-encode
+
+      - name: Cache Windows CPU fixtures
+        uses: actions/cache@v5
+        with:
+          path: ${{ github.workspace }}/models
+          key: model-${{ runner.os }}-upscale-canny-${{ hashFiles('pkg/download/bundle.go') }}
+
+      - name: Download Real-ESRGAN and ControlNet Canny
+        shell: bash
+        run: |
+          malina model pull -y -o "$GITHUB_WORKSPACE/models" realesrgan-x4-anime
+          malina model pull -y -o "$GITHUB_WORKSPACE/models" controlnet-canny-sd1.5
+
+      - name: Run Windows CPU model tests
+        env:
+          MALINA_UPSCALER_TEST_DIR: ${{ github.workspace }}/models/realesrgan-x4-anime
+          MALINA_CONTROLNET_TEST_DIR: ${{ github.workspace }}/models/controlnet-canny-sd1.5
+        run: go test -count=1 -v -tags=malina_model_tests -run '^(TestUpscaleImage|TestControlNetGeneration)$' ./pkg/sd

@@ -29,11 +29,11 @@ func TestBundleByName(t *testing.T) {
 		{"moss-image-sft", true},
 		{"moss-image-edit-hq", true},
 		{"z-image-turbo-controlnet-union", true},
-		{"qwen-image-2.1", true},
+		{"mage-flow-turbo", true},
+		{"mage-flow-edit-turbo", true},
+		{"minit2i-b-16", true},
 		{"flux2-klein-base-4b", true},
-		{"flux2-klein-4b", true},
-		{"flux2-klein-9b", true},
-		{"  Flux2-Klein-4B  ", true},
+		{"  Flux2-Klein-Base-4B  ", true},
 		{"unknown", false},
 		{"", false},
 	}
@@ -49,7 +49,13 @@ func TestBundleByName(t *testing.T) {
 
 func TestBundleNames(t *testing.T) {
 	got := BundleNames()
-	want := []string{"adetailer-face-yolov8n", "animatediff-sd1.5", "controlnet-canny-sd1.5", "controlnet-union-sdxl", "fastwan2.2-ti2v-5b", "flux2-klein-4b", "flux2-klein-9b", "flux2-klein-base-4b", "kandinsky-imagesr-2.0", "llada-image-turbo", "moss-image-edit-hq", "moss-image-sft", "nucleus-image", "qwen-image-2.1", "realesrgan-x4-anime", "sd-1.5", "sdxl-base-1.0", "wan2.2-s2v-14b", "z-image-turbo", "z-image-turbo-controlnet-union"}
+	want := []string{
+		"adetailer-face-yolov8n", "animatediff-sd1.5", "controlnet-canny-sd1.5", "controlnet-union-sdxl",
+		"fastwan2.2-ti2v-5b", "flux2-klein-base-4b",
+		"kandinsky-imagesr-2.0", "llada-image-turbo", "mage-flow-edit-turbo", "mage-flow-turbo",
+		"minit2i-b-16", "moss-image-edit-hq", "moss-image-sft", "nucleus-image",
+		"realesrgan-x4-anime", "sd-1.5", "sdxl-base-1.0", "wan2.2-s2v-14b", "z-image-turbo", "z-image-turbo-controlnet-union",
+	}
 	if len(got) != len(want) {
 		t.Fatalf("BundleNames: got %v, want %v", got, want)
 	}
@@ -75,6 +81,33 @@ func TestBundleShapes(t *testing.T) {
 		license string
 		files   []wantFile
 	}{
+		{
+			name:    "mage-flow-turbo",
+			license: "MIT / Apache-2.0",
+			files: []wantFile{
+				{RoleDiffusion, "mage_flow_turbo_int8_convrot.safetensors"},
+				{RoleLLM, "Qwen3-VL-4B-Instruct-Q4_K_M.gguf"},
+				{RoleVAE, "mage_flow_vae_bf16.safetensors"},
+			},
+		},
+		{
+			name:    "mage-flow-edit-turbo",
+			license: "MIT / Apache-2.0",
+			files: []wantFile{
+				{RoleDiffusion, "mage_flow_edit_turbo_int8_convrot.safetensors"},
+				{RoleLLM, "Qwen3-VL-4B-Instruct-Q4_K_M.gguf"},
+				{RoleLLMVision, "mmproj-BF16.gguf"},
+				{RoleVAE, "mage_flow_vae_bf16.safetensors"},
+			},
+		},
+		{
+			name:    "minit2i-b-16",
+			license: "MIT / Apache-2.0",
+			files: []wantFile{
+				{RoleDiffusion, "minit2i-b-16.safetensors"},
+				{RoleT5XXL, "flan-t5-large.safetensors"},
+			},
+		},
 		{
 			name:    "nucleus-image",
 			license: "Apache-2.0",
@@ -215,40 +248,12 @@ func TestBundleShapes(t *testing.T) {
 			},
 		},
 		{
-			name:    "qwen-image-2.1",
-			license: "Qwen Research (research/evaluation only; commercial license required for commercial use)",
-			files: []wantFile{
-				{RoleDiffusion, "qwen-image-2.1-Q4_K_M.gguf"},
-				{RoleLLM, "Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf"},
-				{RoleLLMVision, "mmproj-BF16.gguf"},
-				{RoleVAE, "qwen_image_2.1_vae_bf16.safetensors"},
-			},
-		},
-		{
 			name:    "flux2-klein-base-4b",
 			license: "Apache-2.0",
 			files: []wantFile{
 				{RoleDiffusion, "flux-2-klein-base-4b-Q4_0.gguf"},
 				{RoleVAE, "flux2-vae.safetensors"},
 				{RoleLLM, "Qwen3-4B-Q4_K_M.gguf"},
-			},
-		},
-		{
-			name:  "flux2-klein-4b",
-			gated: true,
-			files: []wantFile{
-				{RoleDiffusion, "flux-2-klein-4b-Q4_0.gguf"},
-				{RoleVAE, "ae.safetensors"},
-				{RoleLLM, "Qwen3-4B-Q4_K_M.gguf"},
-			},
-		},
-		{
-			name:  "flux2-klein-9b",
-			gated: true,
-			files: []wantFile{
-				{RoleDiffusion, "flux-2-klein-9b-Q4_0.gguf"},
-				{RoleVAE, "ae.safetensors"},
-				{RoleLLM, "Qwen3-8B-Q4_K_M.gguf"},
 			},
 		},
 	}
