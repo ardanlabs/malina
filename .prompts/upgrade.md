@@ -1,5 +1,5 @@
-STABLE_DIFF_VERSION = master-1218-1f84309
-MALINA_VERSION = v1.2.7
+STABLE_DIFF_VERSION = master-1254-25168e5
+MALINA_VERSION = v1.2.8
 
 Upgrade this Malina repository to stable-diffusion.cpp
 <STABLE_DIFF_VERSION> and prepare Malina release <MALINA_VERSION>.
@@ -219,26 +219,21 @@ Verify:
 - returned pixels survive the C-to-Go copy and PNG round trip
 - result memory is released using the target API's matched allocator
 
-Use the standard local model locations when available:
+Run full catalog validation on the local Mac before release. Use the same `MODELS_DIR` for downloads, tests, and benchmarks. If bundles are missing, use `make download-models-all` or `make download-model-<name>` to complete them.
 
-    export MALINA_LIB="$PWD/lib"
-    export MALINA_TEST_MODEL="$HOME/.kronk/malina-models/sd-1.5/v1-5-pruned-emaonly.safetensors"
-    export MALINA_SDXL_TEST_MODEL="$HOME/.kronk/malina-models/sdxl-base-1.0/sd_xl_base_1.0.safetensors"
+    make test-all MALINA_LIB="$PWD/lib"
 
-Run the SD 1.5, SDXL, img2img, and advanced functional tests when their
-fixtures are available. Do not use license-gated models in tests, benchmarks,
-or examples. If models are missing, report exactly which tests skipped. Do not
-claim runtime compatibility based only on struct-size tests or a differently
-packaged Homebrew library when the upstream release can be installed.
+Every supported bundle must run its real workflow against the pinned library. A missing fixture, skip, crash, or failed workflow blocks release validation. Name the affected bundles and rerun after resolving the problem. Keep catalog entries, Make download groups, generation recipes, and README coverage in sync. Exclude license-gated models from tests, benchmarks, and examples.
+
+Keep `make test` and `make test-race` on the nine core fixtures. GitHub runners have limited memory and disk. Keep primary checks model-free, Linux CPU jobs independently cached for Canny, Real-ESRGAN, ADetailer, and AnimateDiff, and Windows CPU checks limited to Real-ESRGAN and Canny. Never run the full catalog on hosted runners.
 
 ## Benchmarks
 
-Rerun every benchmark target included by `make bench` against the exact
-<STABLE_DIFF_VERSION> library installed in `./lib`:
+Run the extended local benchmarks against the same <STABLE_DIFF_VERSION> install before release:
 
-    make bench BENCHTIME=1x
+    make bench-all MALINA_LIB="$PWD/lib" BENCHTIME=1x
 
-This currently includes:
+Record extended image and video workloads separately from the historical `make bench` baseline:
 
 - `BenchmarkGenerateImageSD15`
 - `BenchmarkGenerateImageSDXL`
@@ -293,10 +288,7 @@ Confirm `pkg/download/library_manifest.json` is tracked in the final diff, its
 tag equals `pkg/download.DefaultSDVersion`, and it contains no metadata or file
 hashes carried over from the previous release.
 
-Also run `pkg/sd` tests with `MALINA_LIB="$PWD/lib"` and the available model
-environment variables so they exercise the newly installed target library.
-Run a focused real-generation smoke test with `-count=1` so test caching cannot
-hide an FFI failure.
+Confirm the uncached `make test-all` run covered every catalog bundle and `make bench-all` completed. A passing hosted matrix alone does not validate a release.
 
 Do not suppress diagnostics. Report failed checks, skipped tests, missing
 models, unavailable platform hardware, and any validation that could not be

@@ -58,9 +58,10 @@ type cDGLInput struct {
 }
 
 var ctxDGLFunc, dglRunFunc, dglFreeFunc, dglCountFunc, dglNameFunc, dglTensorFunc, generationMetadataFunc ffi.Fun
-var dglCancelFunc ffi.Fun
+var dglCancelFunc, readMediaMetadataFunc ffi.Fun
 
 func loadDGLFuncs(lib ffi.Lib) error {
+	readMediaMetadataFunc = prepOptional(lib, "sd_read_media_metadata", &ffi.TypePointer, &ffi.TypePointer, &ffi.TypeUint64, &ffi.TypeUint8)
 	for _, s := range []struct {
 		name   string
 		dst    *ffi.Fun
@@ -118,6 +119,25 @@ func GenerationMetadata(source string) (string, error) {
 	runtime.KeepAlive(refs)
 	if out == nil {
 		return "", fmt.Errorf("generation metadata: %s", nativeDiagnostic())
+	}
+	return cString(out), nil
+}
+
+// ReadMediaMetadata returns Go-owned JSON describing an encoded image or video.
+// The report includes format, entries and DGL status, with optional raw hex
+// previews. Embedded DGL source is untrusted and is never executed here.
+func ReadMediaMetadata(data []byte, includeRaw bool) (string, error) {
+	if readMediaMetadataFunc == (ffi.Fun{}) {
+		return "", unsupported("sd_read_media_metadata")
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	p, size, raw := unsafe.SliceData(data), uint64(len(data)), boolToU8(includeRaw)
+	var out *byte
+	readMediaMetadataFunc.Call(unsafe.Pointer(&out), unsafe.Pointer(&p), unsafe.Pointer(&size), unsafe.Pointer(&raw))
+	runtime.KeepAlive(data)
+	if out == nil {
+		return "", fmt.Errorf("read media metadata: %s", nativeDiagnostic())
 	}
 	return cString(out), nil
 }

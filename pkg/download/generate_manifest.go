@@ -3,7 +3,7 @@
 // This program generates the trusted library manifest for a stable-diffusion.cpp
 // release. Run it from this directory when DefaultSDVersion changes:
 //
-//	go run generate_manifest.go -version master-1218-1f84309
+//	go run generate_manifest.go -version master-1254-25168e5
 package main
 
 import (

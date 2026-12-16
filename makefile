@@ -8,41 +8,22 @@ MALINA_LIB    ?= $(HOME)/.kronk/malina-libraries/$(GOOS)/$(GOARCH)/$(MALINA_BACK
 MODELS_DIR    ?= $(HOME)/.kronk/malina-models
 
 # -----------------------------------------------------------------------------
-# Bundle downloads use `malina model pull` with its default model root,
-# creating one subdirectory and manifest per bundle. The default target
-# downloads every bundle used by the model-backed tests.
+# Keep the default download limited to the model-backed test fixtures.
+TEST_BUNDLES := sd-1.5 controlnet-canny-sd1.5 realesrgan-x4-anime \
+	adetailer-face-yolov8n animatediff-sd1.5 sdxl-base-1.0 \
+	controlnet-union-sdxl moss-image-edit-hq kandinsky-imagesr-2.0
+EXTRA_BUNDLES := wan2.2-s2v-14b llada-image-turbo z-image-turbo \
+	mage-flow-turbo mage-flow-edit-turbo minit2i-b-16 moss-image-sft \
+	z-image-turbo-controlnet-union flux2-klein-base-4b nucleus-image fastwan2.2-ti2v-5b
 
-download-models:
-	go run . model pull -y sd-1.5
-	go run . model pull -y controlnet-canny-sd1.5
-	go run . model pull -y realesrgan-x4-anime
-	go run . model pull -y adetailer-face-yolov8n
-	go run . model pull -y animatediff-sd1.5
-	go run . model pull -y sdxl-base-1.0
-	go run . model pull -y controlnet-union-sdxl
-	go run . model pull -y moss-image-edit-hq
-	go run . model pull -y kandinsky-imagesr-2.0
+.PHONY: download-models download-models-all
+download-models: $(addprefix download-model-,$(TEST_BUNDLES))
+download-models-all: download-models $(addprefix download-model-,$(EXTRA_BUNDLES))
 
-# All ungated catalog bundles, including the test fixtures above.
-# Large download. Qwen Image 2.1 is research/evaluation-only without a
-# separate commercial license; ungated does not mean unrestricted.
-download-models-all: download-models
-	go run . model pull -y wan2.2-s2v-14b
-	go run . model pull -y llada-image-turbo
-	go run . model pull -y z-image-turbo
-	go run . model pull -y moss-image-sft
-	go run . model pull -y z-image-turbo-controlnet-union
-	go run . model pull -y qwen-image-2.1
-	go run . model pull -y flux2-klein-base-4b
-	go run . model pull -y nucleus-image
-	go run . model pull -y fastwan2.2-ti2v-5b
-
-# License-gated bundles are separate and never downloaded by the targets above.
-# Accept the upstream Hugging Face terms and set HF_TOKEN first.
-# Both bundles carry FLUX Non-Commercial terms.
-download-models-gated:
-	go run . model pull -y flux2-klein-4b
-	go run . model pull -y flux2-klein-9b
+# Pull one bundle into the same directory used by tests and benchmarks.
+.PHONY: $(addprefix download-model-,$(TEST_BUNDLES) $(EXTRA_BUNDLES))
+$(addprefix download-model-,$(TEST_BUNDLES) $(EXTRA_BUNDLES)): download-model-%:
+	go run . model pull -y -o "$(MODELS_DIR)" $*
 
 clean-stable-diffusion.cpp:
 	rm -rf $(MALINA_LIB)/*
@@ -61,6 +42,7 @@ clean-stable-diffusion.cpp:
 #
 # This target always installs download.DefaultSDVersion. There is no separate
 # Make setting for the library version used by tests and examples.
+# Example: make download-stable-diffusion.cpp MALINA_LIB="$PWD/lib"
 download-stable-diffusion.cpp:
 	go run . install -lib $(MALINA_LIB) -u
 
@@ -88,11 +70,11 @@ diff:
 # guarded by the malina_model_tests build tag. The pkg/sd model tests
 # additionally require their model paths; an unset path skips its test. GitHub
 # Actions keeps the primary job model-free and runs the advanced model tests in
-# separately cached Linux jobs.
+# separately cached Linux jobs and a small Windows CPU smoke suite.
 #
 # Default the per-bundle test env vars to the layout `malina model pull`
 # writes under $(MODELS_DIR). When a contributor has downloaded the bundles
-# via `make download-models`, `make test` exercises every per-bundle model test
+# via `make download-models`, `make test` exercises the nine core fixtures
 # in pkg/sd, including SDXL Union, MOSS HQ and ImageSR.
 # A test skips when its environment variable is unset, but fails
 # when a configured file or directory is missing so CI cannot silently pass
@@ -118,7 +100,7 @@ test-only:
 	export MALINA_CONTROLNET_UNION_TEST_MODEL=$(abspath $(MALINA_CONTROLNET_UNION_TEST_MODEL)) && \
 	export MALINA_MOSS_EDIT_TEST_DIR=$(abspath $(MALINA_MOSS_EDIT_TEST_DIR)) && \
 	export MALINA_IMAGESR_TEST_DIR=$(abspath $(MALINA_IMAGESR_TEST_DIR)) && \
-	go test -count=1 -tags=malina_model_tests ./...
+	go test -count=1 $(TEST_FLAGS) -tags=malina_model_tests ./...
 
 # test-race re-runs the suite under the race detector. The FFI helpers are
 # expected to be called from arbitrary goroutines in production callers
@@ -139,9 +121,15 @@ test-race:
 
 test: download-stable-diffusion.cpp test-only lint vuln-check diff
 
-# pull-test-assets downloads everything `make test` needs to exercise the
-# end-to-end paths: the stable-diffusion shared libraries and every ungated
-# bundle used by pkg/sd tests. The installer always refreshes
+# Full local validation uses pre-downloaded fixtures, never a CI runner.
+.PHONY: test-all bench-all
+test-all bench-all: export MALINA_ALL_MODELS_DIR := $(abspath $(MODELS_DIR))
+test-all: export MALINA_WAN_TEST_MODEL := $(abspath $(MODELS_DIR))/wan2.2-s2v-14b/Wan2.2-S2V-14B-Q4_K_M.gguf
+test-all: TEST_FLAGS := -v -timeout=2h
+test-all: test
+
+# pull-test-assets installs the stable-diffusion shared libraries and the
+# nine core bundles used by `make test`. The installer always refreshes
 # download.DefaultSDVersion, while pkg/download.GetBundle skips fully-present
 # files and HTTP-Range-resumes partial ones.
 pull-test-assets:
@@ -158,8 +146,8 @@ deps-upgrade:
 # ==============================================================================
 # Benchmarks and profiles
 #
-# Each bundle has its own benchmark in pkg/sd/benchmark_test.go that runs a
-# single text-to-image generation per iteration against a real checkpoint.
+# The baseline in pkg/sd/benchmark_test.go measures image generation.
+# pkg/sd/catalog_test.go adds image and video workflows for bench-all.
 # Model loading happens once outside the timed loop and a warm-up iteration
 # is dropped so Metal/CUDA JIT does not pollute the steady-state measurement.
 # See BENCHMARKS.md for the methodology and recorded numbers.
@@ -204,10 +192,12 @@ bench-img2img-sd-1.5:
 	export MALINA_BENCH_MODEL=$(abspath $(MALINA_BENCH_MODEL)) && \
 	go test -bench=BenchmarkGenerateImageImg2ImgSD15 -benchtime=$(BENCHTIME) -benchmem -run='^$$' ./pkg/sd/
 
-# make bench runs every per-bundle benchmark. Each one skips (not fails)
-# when its model env points at a missing file, so a partial local layout
-# still produces useful output.
+# Keep the historical baseline separate from the extended catalog.
 bench: bench-sd-1.5 bench-sdxl bench-img2img-sd-1.5
+
+bench-all: bench
+	MALINA_LIB="$(abspath $(MALINA_LIB))" go test -tags=malina_model_tests \
+	    -run='^$$' -bench='^BenchmarkCatalogGeneration$$' -benchtime=$(BENCHTIME) -benchmem -timeout=2h ./pkg/sd
 
 # make profile-sd-1.5 captures CPU + memory profiles for the SD 1.5 bench
 # and writes them to ./profiles/. The Go-side profile is dominated by

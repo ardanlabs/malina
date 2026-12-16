@@ -3,14 +3,14 @@
 Performance numbers for `pkg/sd` against the locally available model bundles.
 Recorded on an Apple M5 Max with
 128 GiB RAM (macOS 27.0.1, darwin/arm64) using the Metal backend from upstream
-stable-diffusion.cpp `master-1218-1f84309` artifact
-`sd-master-1f84309-bin-Darwin-macOS-26.7.2-arm64.zip` (SHA-256
-`9338036058ffe828417482bd05b6dafeead62c1c2d04f4af2891c51fea335dae`,
-GitHub asset ID 857098067, 48,394,201 bytes).
+stable-diffusion.cpp `master-1254-25168e5` artifact
+`sd-master-25168e5-bin-Darwin-macOS-26.7.3-arm64.zip` (SHA-256
+`1ee2d16f5b5a230d06c31622d976216e113401a6d583627e5b385d43be68760b`,
+GitHub asset ID 891729119, 48,621,709 bytes).
 The Go benchmarks all run against the extracted
 `./lib/libstable-diffusion.dylib` (SHA-256
-`61ffa4b39758bf937efe255bd40cde6a6e91dc69993a2d6d58e6b431ebee97c6`).
-Recorded December 10, 2026, for Malina 1.2.7 using Go 1.27.4, automatic operator selection,
+`c9102257e136aa92ee2112123b94a1da2cca492b6458f53652552987c9c0e0cc`).
+Recorded December 16, 2026, for Malina 1.2.8 using Go 1.27.5, automatic operator selection,
 and Malina's Metal workaround: batched CFG is disabled at context creation.
 
 The Metal batched-CFG workaround is retained from Malina 1.1.8. The earlier
@@ -28,7 +28,8 @@ Reproduce with:
 ```
 make download-stable-diffusion.cpp MALINA_LIB="$PWD/lib"
 make download-models                 # populates ~/.kronk/malina-models
-make bench BENCHTIME=1x MALINA_LIB="$PWD/lib"
+export MALINA_LIB="$PWD/lib"
+make bench BENCHTIME=1x
 ```
 
 ## Methodology
@@ -62,20 +63,20 @@ make bench BENCHTIME=1x MALINA_LIB="$PWD/lib"
 
 Recorded on Apple M5 Max, Metal backend, using the exact upstream artifact
 and digest listed above. All measurements used
-`make bench BENCHTIME=1x MALINA_LIB="$PWD/lib"`; no benchmarks skipped.
+`make bench BENCHTIME=1x` with `MALINA_LIB="$PWD/lib"`; no benchmarks skipped.
 
 | Workload       | Model/bundle  | Shape   | Steps | b.N |         ns/op | s/img |    B/op | allocs/op |
 | -------------- | ------------- | ------- | ----: | --: | ------------: | ----: | ------: | --------: |
-| text-to-image  | sd-1.5        | 512x512 |    20 |   1 | 4,167,164,958 |  4.17 | 807,656 |       345 |
-| text-to-image  | sdxl-base-1.0 | 512x512 |    20 |   1 | 5,775,774,292 |  5.78 | 807,432 |       344 |
-| image-to-image | sd-1.5        | 512x512 |    16 |   1 | 3,711,972,541 |  3.71 | 808,000 |       361 |
+| text-to-image  | sd-1.5        | 512x512 |    20 |   1 | 4,155,365,625 |  4.16 | 808,120 |       360 |
+| text-to-image  | sdxl-base-1.0 | 512x512 |    20 |   1 | 5,777,014,167 |  5.78 | 808,600 |       361 |
+| image-to-image | sd-1.5        | 512x512 |    16 |   1 | 3,717,667,750 |  3.72 | 807,992 |       366 |
 
 Actual benchmark output (`b.N=1`, after one untimed warm-up):
 
 ```text
-BenchmarkGenerateImageSD15-18                  1  4167164958 ns/op  262144 px  4.167 s/img  807656 B/op  345 allocs/op
-BenchmarkGenerateImageSDXL-18                  1  5775774292 ns/op  262144 px  5.776 s/img  807432 B/op  344 allocs/op
-BenchmarkGenerateImageImg2ImgSD15-18            1  3711972541 ns/op  262144 px  3.712 s/img  808000 B/op  361 allocs/op
+BenchmarkGenerateImageSD15-18                  1  4155365625 ns/op  262144 px  4.155 s/img  808120 B/op  360 allocs/op
+BenchmarkGenerateImageSDXL-18                  1  5777014167 ns/op  262144 px  5.777 s/img  808600 B/op  361 allocs/op
+BenchmarkGenerateImageImg2ImgSD15-18            1  3717667750 ns/op  262144 px  3.718 s/img  807992 B/op  366 allocs/op
 ```
 
 All three targets completed without skips. These one-iteration runs do not
@@ -327,3 +328,22 @@ single-sample observations, not statistically established speedups.
 | SD 1.5 text-to-image | 6.675336250 | 4.167164958 | −2.508171292 | −37.57% | 806,776 → 807,656 | +880 | 325 → 345 | +20 |
 | SDXL text-to-image | 7.289532459 | 5.775774292 | −1.513758167 | −20.77% | 807,240 → 807,432 | +192 | 326 → 344 | +18 |
 | SD 1.5 img2img | 6.757498083 | 3.711972541 | −3.045525542 | −45.07% | 807,120 → 808,000 | +880 | 341 → 361 | +20 |
+
+## Malina 1.2.7 → 1.2.8 comparison
+
+The baseline is Git tag `v1.2.7`, measured December 10, 2026 with
+`master-1218-1f84309` and Go 1.27.4. Malina 1.2.8 was measured December 16,
+2026 with `master-1254-25168e5` and Go 1.27.5. Both runs used the same M5 Max,
+128 GiB RAM, macOS 27.0.1, Metal, automatic operator selection, disabled
+batched CFG, checkpoints, 512x512 shapes, step counts and one untimed warm-up.
+
+All three workloads matched. Each run recorded one sample per workload.
+Time change uses unrounded ns/op: (current ÷ previous − 1) × 100. Negative
+means faster and positive means slower. All differences were under 0.3%;
+these single samples cannot establish a performance change.
+
+| Workload | Previous s/img | Current s/img | Change, seconds | Time change | Previous → current B/op | Δ B/op | Previous → current allocs/op | Δ allocs/op |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| SD 1.5 text-to-image | 4.167164958 | 4.155365625 | −0.011799333 | −0.28% | 807,656 → 808,120 | +464 | 345 → 360 | +15 |
+| SDXL text-to-image | 5.775774292 | 5.777014167 | +0.001239875 | +0.02% | 807,432 → 808,600 | +1,168 | 344 → 361 | +17 |
+| SD 1.5 img2img | 3.711972541 | 3.717667750 | +0.005695209 | +0.15% | 808,000 → 807,992 | −8 | 361 → 366 | +5 |

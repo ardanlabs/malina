@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"unsafe"
 )
@@ -195,6 +197,46 @@ func TestRunDGL(t *testing.T) {
 	}
 	if metadata, err := GenerationMetadata("fn main() { return 7 }"); err != nil || metadata != "{}" {
 		t.Errorf("non-image metadata: got %q, %v", metadata, err)
+	}
+}
+
+func TestReadMediaMetadata(t *testing.T) {
+	testSetup(t)
+	path := filepath.Join(t.TempDir(), "input.png")
+	if err := makeGradient(17, 11, 37).SavePNG(path); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Insert an uncompressed DGL iTXt chunk before IEND.
+	const source = "fn main() { return 37 }"
+	chunk := []byte("iTXtdgl\x00\x00\x00\x00\x00" + source)
+	encoded := binary.BigEndian.AppendUint32(data[:len(data)-12:len(data)-12], uint32(len(chunk)-4))
+	encoded = append(encoded, chunk...)
+	encoded = binary.BigEndian.AppendUint32(encoded, crc32.ChecksumIEEE(chunk))
+	encoded = append(encoded, data[len(data)-12:]...)
+
+	for _, raw := range []bool{false, true} {
+		got, err := ReadMediaMetadata(encoded, raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var report struct {
+			Format string
+			DGL    struct{ Status, Source string }
+		}
+		if err := json.Unmarshal([]byte(got), &report); err != nil {
+			t.Fatal(err)
+		}
+		if report.Format != "PNG" || report.DGL.Status != "found" || report.DGL.Source != source || strings.Contains(got, `"raw_hex_preview"`) != raw {
+			t.Errorf("includeRaw=%t: unexpected metadata %s", raw, got)
+		}
+	}
+	if _, err := ReadMediaMetadata(data[:16], false); err == nil {
+		t.Error("truncated PNG accepted")
 	}
 }
 

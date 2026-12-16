@@ -98,7 +98,7 @@ catalog directly.
 Examples:
   malina model pull sd-1.5
   malina model pull -o /tmp/models sdxl-base-1.0
-  HF_TOKEN=hf_xxx malina model pull flux2-klein-9b`,
+  malina model pull mage-flow-edit-turbo`,
 	Flags: []cli.Flag{
 		&cli.StringFlag{
 			Name:        "output",

@@ -626,6 +626,9 @@ func assertGenerateSmoke(t *testing.T, cparams ContextParams, params ImgGenParam
 	if len(img.Data) != wantSize {
 		t.Fatalf("Data length: got %d, want %d", len(img.Data), wantSize)
 	}
+	if len(img.Data) < 3 || bytes.Equal(img.Data[3:], img.Data[:len(img.Data)-3]) {
+		t.Fatal("generated image has no pixel variation")
+	}
 
 	// SavePNG / LoadPNG round-trip on a real generated buffer.
 	outPath := filepath.Join(t.TempDir(), "smoke.png")
