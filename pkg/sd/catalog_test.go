@@ -69,9 +69,6 @@ func catalogContext(t testing.TB, bundle download.Bundle) ContextParams {
 			c.ControlNetPath = path
 		case download.RoleAudioEncoder:
 			c.AudioEncoderPath = path
-			// The pinned Wan template uses the text backend for wav2vec2,
-			// which crashes on Metal. Keep diffusion and VAE on the GPU.
-			c.Backend = "te=cpu"
 		default:
 			t.Fatalf("unhandled model role %q", f.Role)
 		}

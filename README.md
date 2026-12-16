@@ -166,8 +166,6 @@ make bench-all MALINA_LIB="$PWD/lib" BENCHTIME=1x
 `test-all` runs the nine core fixtures plus real image and video generation
 for the other eleven bundles. Missing fixtures fail the run. `bench-all` adds
 those eleven workloads to the three historical `make bench` measurements.
-Wan S2V uses `te=cpu` for text and audio because the pinned Metal build crashes
-in the audio encoder. This setting only applies to the test and benchmark.
 
 GitHub Actions keeps the primary checks model-free. Linux runs separate CPU
 jobs for ControlNet Canny, Real-ESRGAN, ADetailer, and AnimateDiff. Windows
@@ -177,6 +175,18 @@ Malina stores bundles under `~/.kronk/malina-models/<bundle>/`. To use another
 directory, pass the same `MODELS_DIR` to the Make download and test targets.
 All catalog bundles are ungated. Check `malina model info <name>` for each
 bundle's license before use.
+
+On macOS, `sd.NewContext` and `sd.SetContextModelOptions` use `te=cpu` when
+you configure `AudioEncoderPath` for Wan S2V and the encoders would default
+to Metal. This avoids a [Wav2Vec2 crash](https://github.com/leejet/stable-diffusion.cpp/issues/2629).
+Malina logs a warning when it applies the fallback. Text and audio encoding
+can take longer, but diffusion and VAE placement stay unchanged. An explicit
+text encoder assignment takes precedence. **Forcing `te=MTL0` can crash the
+process.** The native Wan loader uses `te` for both encoders, so setting
+`audio_encoder=cpu` alone does not select the audio device.
+
+Separately, Malina disables batched CFG for Metal diffusion to avoid
+[white images from group normalization](https://github.com/leejet/stable-diffusion.cpp/issues/2149).
 
 For `flux2-klein-base-4b`, load the manifest's `diffusion`, `llm`, and `vae`
 files into the matching `sd.ContextParams` paths. This is the undistilled

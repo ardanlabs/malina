@@ -227,6 +227,15 @@ Every supported bundle must run its real workflow against the pinned library. A 
 
 Keep `make test` and `make test-race` on the nine core fixtures. GitHub runners have limited memory and disk. Keep primary checks model-free, Linux CPU jobs independently cached for Canny, Real-ESRGAN, ADetailer, and AnimateDiff, and Windows CPU checks limited to Real-ESRGAN and Canny. Never run the full catalog on hosted runners.
 
+## Retest Metal workarounds on each upgrade
+
+Check both upstream issues and the target release's backend assignments. Use the matching upstream `sd-cli` on the local Mac in a separate process for each run. Malina's defaults mask the failures, and a native crash terminates the process. Compare identical inputs and seeds with and without each workaround:
+
+- [Batched CFG and group normalization #2149](https://github.com/leejet/stable-diffusion.cpp/issues/2149): run SD 1.5 with CFG greater than one and `--batched-cfg on`, then `off`. Check decoded pixels for white or uniform output, not just a successful exit.
+- [Wan S2V Wav2Vec2 #2629](https://github.com/leejet/stable-diffusion.cpp/issues/2629): use a portrait and driving audio with `--batched-cfg off`. Compare default Metal against `--backend te=cpu`. Check the actual audio and text devices in verbose logs. Verify nine 192×128 frames at 16 fps and check that the first and last frames differ. Confirm whether `audio_encoder_path` still uniquely identifies Wan S2V and whether its audio loader still follows `te`.
+
+Record the commands, device placement, exit status and output checks. Keep each workaround unless the unprotected case passes on the target release. If removing one, update `pkg/sd/context.go`, its regression tests, README and release notes together, then rerun the affected real workflow through Malina. Never force the workaround in the catalog test or benchmark.
+
 ## Benchmarks
 
 Run the extended local benchmarks against the same <STABLE_DIFF_VERSION> install before release:
