@@ -230,6 +230,16 @@ func KandinskyImageSRParamsInit() KandinskyImageSRParams {
 // caches, not model paths. Native per-tensor memory limits apply to the full
 // output accumulator; tiling does not remove that limit.
 func UpscaleKandinskyImage(ctx Context, image SDImage, params KandinskyImageSRParams) (SDImage, error) {
+	return upscaleKandinsky(ctx, image, params, "workflows/kandinsky-imagesr.dgl")
+}
+
+// UpscaleKandinskyFlashImage uses the ImageSR Flash transformer with a tiled
+// FLUX VAE and restores low-frequency colors from the original RGB image.
+func UpscaleKandinskyFlashImage(ctx Context, image SDImage, params KandinskyImageSRParams) (SDImage, error) {
+	return upscaleKandinsky(ctx, image, params, "workflows/kandinsky-imagesr-flash.dgl")
+}
+
+func upscaleKandinsky(ctx Context, image SDImage, params KandinskyImageSRParams, path string) (SDImage, error) {
 	if ctx == 0 {
 		return SDImage{}, errors.New("upscale Kandinsky image: nil context")
 	}
@@ -248,7 +258,7 @@ func UpscaleKandinskyImage(ctx Context, image SDImage, params KandinskyImageSRPa
 	default:
 		return SDImage{}, errors.New("upscale Kandinsky image: scale must be 2 or 4")
 	}
-	workflow, err := workflowFiles.ReadFile("workflows/kandinsky-imagesr.dgl")
+	workflow, err := workflowFiles.ReadFile(path)
 	if err != nil {
 		return SDImage{}, fmt.Errorf("loading Kandinsky ImageSR workflow: %w", err)
 	}

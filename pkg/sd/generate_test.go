@@ -58,19 +58,8 @@ func testEnvBundleDir(t *testing.T, env string) string {
 	return dir
 }
 
-// TestGenerateImageSD15Smoke is the end-to-end happy-path test for the
-// FFI bridge against the sd-1.5 bundle: load a real stable-diffusion
-// model, run one denoising step at a tiny resolution, and assert the
-// returned image has the requested shape and non-empty pixel data. The
-// round-trip through SavePNG / LoadPNG also exercises the image I/O
-// code paths against a real generated buffer rather than a synthesized
-// gradient.
-//
-// Steps=1 and 64x64 keep the test fast on CPU; the bytes won't form a
-// coherent picture but that is not what we're verifying. We're verifying
-// that the C library accepts our struct layout, returns a buffer with
-// matching dimensions, and that buffer survives the SDImage->PNG->SDImage
-// round-trip.
+// TestGenerateImageSD15Smoke exercises batched CFG with both guidance branches.
+// A Metal group normalization bug previously returned uniform white pixels.
 //
 // Requires MALINA_LIB and MALINA_TEST_MODEL. Skipped otherwise.
 func TestGenerateImageSD15Smoke(t *testing.T) {
@@ -81,7 +70,10 @@ func TestGenerateImageSD15Smoke(t *testing.T) {
 	cparams.ModelPath = modelPath
 
 	params := ImgGenParamsInit()
-	params.Steps = 1
+	params.Width, params.Height = 128, 128
+	params.Steps = 4
+	params.CFGScale = 7
+	params.Seed = 73
 
 	assertGenerateSmoke(t, cparams, params)
 }
@@ -153,6 +145,9 @@ func TestContextTargetAPISD15Smoke(t *testing.T) {
 	}
 	defer FreeContext(ctx)
 
+	if err := PreloadModels(ctx); err != nil {
+		t.Fatalf("PreloadModels: %v", err)
+	}
 	supportsImages, err := ContextSupportsImageGeneration(ctx)
 	if err != nil {
 		t.Fatalf("ContextSupportsImageGeneration: %v", err)

@@ -61,6 +61,12 @@ type Bundle struct {
 // The catalog covers image generation and editing, ControlNet, upscaling,
 // ADetailer, AnimateDiff and audio-conditioned video generation.
 func Catalog() []Bundle {
+	kandinskyVAE := BundleFile{
+		Role:     RoleVAE,
+		Filename: "kandinsky-imagesr-vae.safetensors",
+		URL:      "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/resolve/8c24b59ae1c5a1e7f7f211cbc184e2a3aa6ebd50/vae/diffusion_pytorch_model.safetensors",
+		Size:     "168 MB",
+	}
 	mageLLM := BundleFile{Role: RoleLLM, Filename: "Qwen3-VL-4B-Instruct-Q4_K_M.gguf", URL: "https://huggingface.co/unsloth/Qwen3-VL-4B-Instruct-GGUF/resolve/00c00da0690c4b14b5539b02c4ea5d7c9102b35e/Qwen3-VL-4B-Instruct-Q4_K_M.gguf", Size: "2.5 GB"}
 	mageVAE := BundleFile{Role: RoleVAE, Filename: "mage_flow_vae_bf16.safetensors", URL: "https://huggingface.co/Comfy-Org/Mage-Flow/resolve/6ff68fbf3c667325e961d551691b246791d5eec0/vae/mage_flow_vae_bf16.safetensors", Size: "345 MB"}
 
@@ -121,12 +127,21 @@ func Catalog() []Bundle {
 					URL:      "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/resolve/8c24b59ae1c5a1e7f7f211cbc184e2a3aa6ebd50/transformer/diffusion_pytorch_model.safetensors",
 					Size:     "7.93 GB",
 				},
+				kandinskyVAE,
+			},
+		},
+		{
+			Name:        "kandinsky-imagesr-2.0-flash",
+			Description: "Kandinsky ImageSR 2.0 Flash — 2x/4x super-resolution with UpscaleKandinskyFlashImage. INT8 transformer and FLUX VAE (~2.25 GB total).",
+			License:     "MIT",
+			Files: []BundleFile{
 				{
-					Role:     RoleVAE,
-					Filename: "kandinsky-imagesr-vae.safetensors",
-					URL:      "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/resolve/8c24b59ae1c5a1e7f7f211cbc184e2a3aa6ebd50/vae/diffusion_pytorch_model.safetensors",
-					Size:     "168 MB",
+					Role:     RoleDiffusion,
+					Filename: "Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors",
+					URL:      "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot/resolve/b20680de1a5f756a0fa0c4f25683c656460263e2/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors",
+					Size:     "2.08 GB",
 				},
+				kandinskyVAE,
 			},
 		},
 		{

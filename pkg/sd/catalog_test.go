@@ -139,6 +139,26 @@ func catalogVideoParams(t testing.TB, name string) VideoGenParams {
 	return p
 }
 
+func flashUpscaler(t testing.TB, c ContextParams) func(int32) SDImage {
+	t.Helper()
+	ctx, err := NewContext(ContextParamsInit())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { FreeContext(ctx) })
+	input := makeGradient(137, 93, 37)
+	p := KandinskyImageSRParamsInit()
+	p.DiffusionModelPath, p.VAEPath = c.DiffusionModelPath, c.VAEPath
+	return func(scale int32) SDImage {
+		p.Scale = scale
+		img, err := UpscaleKandinskyFlashImage(ctx, input, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+}
+
 func TestCatalogGeneration(t *testing.T) {
 	if os.Getenv("MALINA_ALL_MODELS_DIR") == "" {
 		t.Skip("run make test-all for extended model coverage")
@@ -148,6 +168,18 @@ func TestCatalogGeneration(t *testing.T) {
 		t.Run(bundle.Name, func(t *testing.T) {
 			c := catalogContext(t, bundle)
 			switch bundle.Name {
+			case "kandinsky-imagesr-2.0-flash":
+				upscale := flashUpscaler(t, c)
+				for _, scale := range []int32{2, 4} {
+					img := upscale(scale)
+					w, h := uint32(scale*137), uint32(scale*93)
+					if img.Width != w || img.Height != h || img.Channel != 3 || len(img.Data) != int(w*h*3) {
+						t.Fatalf("Flash: got %dx%dx%d, %d bytes, want %dx%dx3", img.Width, img.Height, img.Channel, len(img.Data), w, h)
+					}
+					if bytes.Equal(img.Data[3:], img.Data[:len(img.Data)-3]) {
+						t.Fatal("Flash returned uniform pixels")
+					}
+				}
 			case "wan2.2-s2v-14b", "fastwan2.2-ti2v-5b":
 				p := catalogVideoParams(t, bundle.Name)
 				ctx, err := NewContext(c)
@@ -186,6 +218,13 @@ func BenchmarkCatalogGeneration(b *testing.B) {
 		b.Run(bundle.Name, func(b *testing.B) {
 			c := catalogContext(b, bundle)
 			switch bundle.Name {
+			case "kandinsky-imagesr-2.0-flash":
+				upscale := flashUpscaler(b, c)
+				upscale(2)
+				for b.Loop() {
+					upscale(2)
+				}
+				b.ReportMetric(b.Elapsed().Seconds()/float64(b.N), "s/img")
 			case "wan2.2-s2v-14b", "fastwan2.2-ti2v-5b":
 				p := catalogVideoParams(b, bundle.Name)
 				ctx, err := NewContext(c)

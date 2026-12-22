@@ -35,12 +35,12 @@ Sometimes there are breaking changes to stable-diffusion.cpp that require an upd
 
 | stable-diffusion.cpp | malina      | Linux prebuilt requirements                                        |
 | -------------------- | ----------- | ------------------------------------------------------------------ |
+| master-1288-addada6  | 1.2.9       | CPU/Vulkan/ROCm: Ubuntu 24.04 builds                               |
 | master-1254-25168e5  | 1.2.8       | CPU/Vulkan/ROCm: Ubuntu 24.04 builds                               |
 | master-1218-1f84309  | 1.2.7       | CPU/Vulkan/ROCm: Ubuntu 24.04 builds                               |
-| master-1171-f93d45b  | 1.2.6       | CPU/Vulkan: Ubuntu 26.04 (glibc ≥2.43); ROCm archive: Ubuntu 24.04 |
 
 ```shell
-$ go install github.com/ardanlabs/malina@v1.2.8
+$ go install github.com/ardanlabs/malina@v1.2.9
 $ malina install -u -lib ./lib
 ```
 
@@ -130,6 +130,7 @@ do not represent runtime memory requirements.
 | `z-image-turbo-controlnet-union` | Guide Z-Image generation with supplied control maps                        |  13.4 GB |
 | `realesrgan-x4-anime`            | Enlarge anime-style images 4×                                              |    18 MB |
 | `kandinsky-imagesr-2.0`          | Diffusion-based 2×/4× super-resolution with an embedded workflow; MIT      |   8.1 GB |
+| `kandinsky-imagesr-2.0-flash`    | ImageSR Flash 2B INT8 with a tiled FLUX VAE for 2×/4× upscaling; MIT       |  2.25 GB |
 | `adetailer-face-yolov8n`         | Detect and refine faces                                                    |   1.6 GB |
 | `animatediff-sd1.5`              | Generate video with AnimateDiff                                            |   2.4 GB |
 | `wan2.2-s2v-14b`                 | Audio-conditioned video generation                                         |  18.4 GB |
@@ -148,7 +149,7 @@ Make download commands:
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `make download-model-mage-flow-turbo` | One bundle by name. Replace `mage-flow-turbo` with any catalog name. |
 | `make download-models`       | All 9 test fixtures: SD 1.5, SDXL, ControlNet Canny, SDXL ControlNet Union, Real-ESRGAN, ADetailer, AnimateDiff, MOSS HQ editing, and ImageSR |
-| `make download-models-all`   | All 20 catalog bundles, including the test fixtures; a large download                                                                        |
+| `make download-models-all`   | All 21 catalog bundles, including the test fixtures; a large download                                                                        |
 
 After `make download-models`, `make test` and `make test-race` configure all
 nine fixtures automatically. `make pull-test-assets` installs the native
@@ -164,8 +165,8 @@ make bench-all MALINA_LIB="$PWD/lib" BENCHTIME=1x
 ```
 
 `test-all` runs the nine core fixtures plus real image and video generation
-for the other eleven bundles. Missing fixtures fail the run. `bench-all` adds
-those eleven workloads to the three historical `make bench` measurements.
+for the other twelve bundles. Missing fixtures fail the run. `bench-all` adds
+those twelve workloads to the three historical `make bench` measurements.
 
 GitHub Actions keeps the primary checks model-free. Linux runs separate CPU
 jobs for ControlNet Canny, Real-ESRGAN, ADetailer, and AnimateDiff. Windows
@@ -176,17 +177,17 @@ directory, pass the same `MODELS_DIR` to the Make download and test targets.
 All catalog bundles are ungated. Check `malina model info <name>` for each
 bundle's license before use.
 
-On macOS, `sd.NewContext` and `sd.SetContextModelOptions` use `te=cpu` when
-you configure `AudioEncoderPath` for Wan S2V and the encoders would default
-to Metal. This avoids a [Wav2Vec2 crash](https://github.com/leejet/stable-diffusion.cpp/issues/2629).
-Malina logs a warning when it applies the fallback. Text and audio encoding
-can take longer, but diffusion and VAE placement stay unchanged. An explicit
-text encoder assignment takes precedence. **Forcing `te=MTL0` can crash the
-process.** The native Wan loader uses `te` for both encoders, so setting
-`audio_encoder=cpu` alone does not select the audio device.
+On macOS, upgrade the library before using Malina 1.2.9. Metal now runs
+[batched CFG](https://github.com/leejet/stable-diffusion.cpp/issues/2149) and
+both [Wan S2V encoders](https://github.com/leejet/stable-diffusion.cpp/issues/2629)
+by default. To reproduce the old settings, set `ContextParams.BatchedCFG = false`
+and, for Wan S2V, `ContextParams.Backend = "te=cpu"`. The `te` assignment
+controls both T5 and Wav2Vec2. Older builds can crash without the CPU override.
 
-Separately, Malina disables batched CFG for Metal diffusion to avoid
-[white images from group normalization](https://github.com/leejet/stable-diffusion.cpp/issues/2149).
+To check model loading before serving requests, call `sd.PreloadModels(ctx)`
+after `sd.NewContext` or `sd.SetContextModelOptions`. It fills the component
+cache without sampling. Use an idle context with `run_once` off. `EagerLoad`
+and the RAM and VRAM budgets still control weight placement.
 
 For `flux2-klein-base-4b`, load the manifest's `diffusion`, `llm`, and `vae`
 files into the matching `sd.ContextParams` paths. This is the undistilled
@@ -210,10 +211,15 @@ DGL script. See the [ImageSR example](examples/kandinsky-imagesr/main.go) below.
 This is a diffusion upscaler, not a Real-ESRGAN-style model for
 `NewUpscalerContext` or `GenerateImage`.
 
+For the smaller `kandinsky-imagesr-2.0-flash` bundle, pass its `diffusion`
+and `vae` paths to `sd.UpscaleKandinskyFlashImage` using the same parameters
+as the ImageSR example. Flash uses one shared latent and restores colors
+from the input. Both embedded workflows use creativity level 4. For 1×
+enhancement or other creativity presets, use the upstream DGL templates.
+
 `nucleus-image` and `fastwan2.2-ti2v-5b` pin complete Apache-2.0 component sets
 to immutable upstream revisions and use existing diffusion/encoder/VAE roles.
-They are opt-in outside `make download-models-all`; their weights were not
-available for local generation validation. Nucleus uses `DiffusionModelPath`,
+They are opt-in outside `make download-models-all`. Nucleus uses `DiffusionModelPath`,
 `LLMPath`, and `VAEPath`; upstream demonstrates 24 Euler steps and CFG 4.5.
 FastWan uses `DiffusionModelPath`, `T5XXLPath`, and `VAEPath`. In `VideoGenParams`,
 set `Sample.Method = SampleLCM`, `Sample.Steps = 3`,
@@ -223,7 +229,11 @@ reviewed but not curated because its official weights require Hugging Face
 access-term acceptance and custom licensing. No gated model was used for
 tests or benchmarks.
 
-The new Krea2 reference and identity templates require specific LoRAs and
+Comfy Tatami stays a custom DGL workflow. Its five material maps require
+five LoRAs, three VAEs and matching conditioning tensors that the catalog's
+single-file roles cannot represent.
+
+The Krea2 reference and identity templates require specific LoRAs and
 Qwen3-VL conditioning. Pika H3 Flex pairs each adapter with a matching
 MiniMax-H3 transformer and separate audio and video VAEs. Malina has no
 embedded workflows for those templates or bundle role for the audio VAE.

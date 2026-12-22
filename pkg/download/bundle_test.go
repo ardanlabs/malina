@@ -52,7 +52,7 @@ func TestBundleNames(t *testing.T) {
 	want := []string{
 		"adetailer-face-yolov8n", "animatediff-sd1.5", "controlnet-canny-sd1.5", "controlnet-union-sdxl",
 		"fastwan2.2-ti2v-5b", "flux2-klein-base-4b",
-		"kandinsky-imagesr-2.0", "llada-image-turbo", "mage-flow-edit-turbo", "mage-flow-turbo",
+		"kandinsky-imagesr-2.0", "kandinsky-imagesr-2.0-flash", "llada-image-turbo", "mage-flow-edit-turbo", "mage-flow-turbo",
 		"minit2i-b-16", "moss-image-edit-hq", "moss-image-sft", "nucleus-image",
 		"realesrgan-x4-anime", "sd-1.5", "sdxl-base-1.0", "wan2.2-s2v-14b", "z-image-turbo", "z-image-turbo-controlnet-union",
 	}
@@ -153,6 +153,14 @@ func TestBundleShapes(t *testing.T) {
 			license: "MIT",
 			files: []wantFile{
 				{RoleDiffusion, "kandinsky-imagesr-transformer.safetensors"},
+				{RoleVAE, "kandinsky-imagesr-vae.safetensors"},
+			},
+		},
+		{
+			name:    "kandinsky-imagesr-2.0-flash",
+			license: "MIT",
+			files: []wantFile{
+				{RoleDiffusion, "Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors"},
 				{RoleVAE, "kandinsky-imagesr-vae.safetensors"},
 			},
 		},

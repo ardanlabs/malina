@@ -3,34 +3,105 @@
 Performance numbers for `pkg/sd` against the locally available model bundles.
 Recorded on an Apple M5 Max with
 128 GiB RAM (macOS 27.0.1, darwin/arm64) using the Metal backend from upstream
-stable-diffusion.cpp `master-1254-25168e5` artifact
-`sd-master-25168e5-bin-Darwin-macOS-26.7.3-arm64.zip` (SHA-256
-`1ee2d16f5b5a230d06c31622d976216e113401a6d583627e5b385d43be68760b`,
-GitHub asset ID 891729119, 48,621,709 bytes).
+stable-diffusion.cpp `master-1288-addada6` artifact
+`sd-master-addada6-bin-Darwin-macOS-26.7.3-arm64.zip` (SHA-256
+`5c29133fd825abe38eb6056925bf39303934089e600e82925a3e6732915a03cf`,
+GitHub asset ID 923308786, 48,825,507 bytes).
 The Go benchmarks all run against the extracted
 `./lib/libstable-diffusion.dylib` (SHA-256
-`c9102257e136aa92ee2112123b94a1da2cca492b6458f53652552987c9c0e0cc`).
-Recorded December 16, 2026, for Malina 1.2.8 using Go 1.27.5, automatic operator selection,
-and Malina's Metal workaround: batched CFG is disabled at context creation.
-
-The Metal batched-CFG workaround is retained from Malina 1.1.8. The earlier
-`master-975-95b3090` four-step 128x128 img2img probe returned 49,152/49,152
-white bytes with batched CFG enabled and a range of 0–255 with it disabled.
-That diagnostic was not rerun here; these new measurements use disabled
-batched CFG and retain native generation metadata and result copying.
-The model-backed suite passes with that configuration. Timings alone are not
-an image-quality guarantee or evidence about untested models/backends, and
-single-iteration measurements do not establish a statistically reliable
-speedup over previous releases.
+`da2f58406f16276f6fe95c9be7a6c903869c671e69cc965e8235594e24e33a37`).
+Malina 1.2.9 uses Go 1.27.5, automatic operator selection and the native
+Metal defaults, including batched CFG and Metal text and audio encoding.
 
 Reproduce with:
 
 ```
 make download-stable-diffusion.cpp MALINA_LIB="$PWD/lib"
-make download-models                 # populates ~/.kronk/malina-models
-export MALINA_LIB="$PWD/lib"
-make bench BENCHTIME=1x
+make download-models-all             # populates ~/.kronk/malina-models
+make test-all MALINA_LIB="$PWD/lib"
+make bench-all MALINA_LIB="$PWD/lib" BENCHTIME=1x
 ```
+
+## Malina 1.2.9 results (December 22, 2026)
+
+All 21 bundles passed the uncached test run. All 15 benchmarks completed
+with one untimed warm-up and `b.N=1`. [Compare the three historical
+workloads with v1.2.8](#malina-128--129-comparison). The extended workloads
+establish a new baseline. Bytes and allocations cover Go memory only.
+
+### Historical image workloads
+
+| Benchmark | Bundle | Shape | Steps | ns/op | s/img | B/op | allocs/op |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| BenchmarkGenerateImageSD15 | sd-1.5 | 512×512 | 20 | 3,653,945,667 | 3.654 | 804,784 | 284 |
+| BenchmarkGenerateImageSDXL | sdxl-base-1.0 | 512×512 | 20 | 4,541,264,375 | 4.541 | 805,280 | 285 |
+| BenchmarkGenerateImageImg2ImgSD15 | sd-1.5 | 512×512 | 16 | 3,100,208,250 | 3.100 | 805,552 | 305 |
+
+### Extended images
+
+`BenchmarkCatalogGeneration` uses the recipes in [catalog_test.go](pkg/sd/catalog_test.go).
+Flash upscales a 137×93 gradient 2×. Mage-Flow Edit uses a 384×256 reference.
+
+| Bundle | Output | Steps | ns/op | s/img | B/op | allocs/op |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| kandinsky-imagesr-2.0-flash | 274×186 | 1 | 1,001,769,583 | 1.002 | 337,888 | 254 |
+| mage-flow-turbo | 512×512 | 4 | 559,937,833 | 0.5599 | 801,744 | 225 |
+| mage-flow-edit-turbo | 512×512 | 4 | 1,342,173,625 | 1.342 | 804,696 | 282 |
+| minit2i-b-16 | 512×512 | 100 | 4,933,611,167 | 4.934 | 837,808 | 977 |
+| nucleus-image | 512×512 | 24 | 68,077,505,542 | 68.08 | 814,104 | 429 |
+| llada-image-turbo | 512×512 | 4 | 2,770,661,167 | 2.771 | 802,728 | 238 |
+| z-image-turbo | 512×512 | 8 | 4,161,769,083 | 4.162 | 802,464 | 242 |
+| moss-image-sft | 512×512 | 20 | 16,215,905,500 | 16.22 | 809,648 | 386 |
+| z-image-turbo-controlnet-union | 512×512 | 8 | 6,755,957,000 | 6.756 | 806,928 | 301 |
+| flux2-klein-base-4b | 512×512 | 20 | 13,539,302,250 | 13.54 | 809,192 | 390 |
+
+### Extended video
+
+Each operation returns nine 192×128 frames at 16 fps. FastWan uses a text
+prompt. Wan S2V uses a portrait and driving audio.
+
+| Bundle | Steps | ns/op | s/video | B/op | allocs/op |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| fastwan2.2-ti2v-5b | 3 | 16,810,316,917 | 16.81 | 727,512 | 526 |
+| wan2.2-s2v-14b | 2 | 10,409,243,542 | 10.41 | 785,376 | 661 |
+
+## Metal checks on December 22, 2026
+
+Run the matching release's `sd-cli` from the repo root, once per setting.
+Use a one-second 440 Hz mono 16 kHz float32 tone in `tone.wav`.
+
+```sh
+m="$HOME/.kronk/malina-models"
+for mode in on off; do
+  sd-cli -m "$m/sd-1.5/v1-5-pruned-emaonly.safetensors" \
+    -p 'a red sailboat on a blue lake' -i samples/adetailer-face.png \
+    --cfg-scale 7 --steps 4 -W 128 -H 128 -s 73 --batched-cfg "$mode" -o "$mode.png" -v
+done
+w="$m/wan2.2-s2v-14b"
+wan() {
+  sd-cli -M vid_gen --diffusion-model "$w/Wan2.2-S2V-14B-Q4_K_M.gguf" \
+    --audio-encoder "$w/wav2vec2_large_english_fp16.safetensors" \
+    --vae "$w/wan_2.1_vae.safetensors" --t5xxl "$w/umt5-xxl-encoder-Q4_K_M.gguf" \
+    -p 'a person talking' -i samples/adetailer-face.png --audio tone.wav \
+    --cfg-scale 6 --steps 2 --sampling-method euler --flow-shift 3 -W 192 -H 128 \
+    --video-frames 9 --fps 24 -s 73 --batched-cfg off -v "$@"
+}
+wan -o metal.avi
+wan -o cpu.avi --backend te=cpu
+```
+
+Both SD 1.5 processes exited 0. The UNet ran on MTL0 and only `on` logged
+batched positive and negative branches. Each decoded RGB buffer spanned
+0–255 with 11,697 of 49,152 bytes at 255. Without `-i`, both runs also
+exited 0 and spanned 0–255 (10,936 bytes at 255). The earlier all-white
+output on `master-975-95b3090` did not recur.
+
+Both Wan runs exited 0 and decoded to nine 192×128 frames at **16 fps**
+despite the 24 fps request. First and last RGB frame SHA-256 prefixes
+differed on Metal (`55adce695b19` → `7807cd38793d`) and with `te=cpu`
+(`7217aadf9c2d` → `5a1a58cf711d`). Wav2Vec2 and T5 used MTL0 with small
+CPU buffers by default and only CPU with the override. Wan S2V remains
+the only generation recipe using `audio_encoder_path`; both loaders follow `te`.
 
 ## Methodology
 
@@ -59,10 +130,14 @@ make bench BENCHTIME=1x
   (width × height of the generated image, so the bench output records
   what shape was timed).
 
-## End-to-end generation
+## Malina 1.2.8 baseline (December 16, 2026)
 
-Recorded on Apple M5 Max, Metal backend, using the exact upstream artifact
-and digest listed above. All measurements used
+Recorded on Apple M5 Max, Metal backend, Go 1.27.5, batched CFG off, using
+`master-1254-25168e5`, `sd-master-25168e5-bin-Darwin-macOS-26.7.3-arm64.zip`
+(asset 891729119, 48,621,709 bytes, SHA-256
+`1ee2d16f5b5a230d06c31622d976216e113401a6d583627e5b385d43be68760b`,
+dylib SHA-256 `c9102257e136aa92ee2112123b94a1da2cca492b6458f53652552987c9c0e0cc`).
+All measurements used
 `make bench BENCHTIME=1x` with `MALINA_LIB="$PWD/lib"`; no benchmarks skipped.
 
 | Workload       | Model/bundle  | Shape   | Steps | b.N |         ns/op | s/img |    B/op | allocs/op |
@@ -347,3 +422,25 @@ these single samples cannot establish a performance change.
 | SD 1.5 text-to-image | 4.167164958 | 4.155365625 | −0.011799333 | −0.28% | 807,656 → 808,120 | +464 | 345 → 360 | +15 |
 | SDXL text-to-image | 5.775774292 | 5.777014167 | +0.001239875 | +0.02% | 807,432 → 808,600 | +1,168 | 344 → 361 | +17 |
 | SD 1.5 img2img | 3.711972541 | 3.717667750 | +0.005695209 | +0.15% | 808,000 → 807,992 | −8 | 361 → 366 | +5 |
+
+## Malina 1.2.8 → 1.2.9 comparison
+
+Git tag `v1.2.8` recorded `master-1254-25168e5` on December 16, 2026.
+Malina 1.2.9 used `master-1288-addada6` on December 22, 2026. Both used
+Go 1.27.5, macOS 27.0.1, the same 128 GiB M5 Max, Metal, checkpoints,
+512×512 outputs, 20 configured steps (16 effective for img2img), automatic
+operator selection and one untimed warm-up. `bench-all` runs the same
+three `make bench` targets before the extended set. Batched CFG changed
+from forced off to native on, so the deltas compare release defaults and
+do not isolate the effect of the native library.
+
+Each workload has one observation per release. Negative time changes mean
+faster and positive mean slower, calculated as (current ns/op ÷ previous
+ns/op − 1) × 100 before rounding. These samples do not establish a speedup.
+The extended workloads have no matching measurements at `v1.2.8`.
+
+| Workload | Previous s/img | Current s/img | Δ seconds | Time change | Previous → current B/op | Δ B/op | Previous → current allocs/op | Δ allocs/op |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| SD 1.5 text-to-image | 4.155365625 | 3.653945667 | −0.501419958 | −12.07% | 808,120 → 804,784 | −3,336 | 360 → 284 | −76 |
+| SDXL text-to-image | 5.777014167 | 4.541264375 | −1.235749792 | −21.39% | 808,600 → 805,280 | −3,320 | 361 → 285 | −76 |
+| SD 1.5 img2img | 3.717667750 | 3.100208250 | −0.617459500 | −16.61% | 807,992 → 805,552 | −2,440 | 366 → 305 | −61 |

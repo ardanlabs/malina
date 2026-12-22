@@ -1,5 +1,5 @@
-STABLE_DIFF_VERSION = master-1254-25168e5
-MALINA_VERSION = v1.2.8
+STABLE_DIFF_VERSION = master-1288-addada6
+MALINA_VERSION = v1.2.9
 
 Upgrade this Malina repository to stable-diffusion.cpp
 <STABLE_DIFF_VERSION> and prepare Malina release <MALINA_VERSION>.
