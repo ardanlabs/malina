@@ -19,12 +19,12 @@ concurrency:
 # leejet currently publishes no linux/cuda asset, so these jobs test the CPU
 # build. The primary job excludes model-backed tests; the model-test matrix
 # downloads and caches each advanced fixture independently.
-# The default upstream release builds Linux archives on Ubuntu 24.04.
-# Pin both jobs to that distribution rather than ubuntu-latest.
+# Test the minimum supported Ubuntu release. On 24.04, the private glibc
+# loaded by dlmopen can crash when Go calls GGML from another OS thread.
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -99,7 +99,7 @@ jobs:
 
   model-test:
     name: Model / ${{ matrix.name }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"unsafe"
@@ -201,7 +202,15 @@ func TestRunDGL(t *testing.T) {
 }
 
 func TestReadMediaMetadata(t *testing.T) {
+	// Keep the setup thread occupied so the metadata parser must run on
+	// another thread, with its own libc character classification tables.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	testSetup(t)
+	t.Run("other_thread", testReadMediaMetadata)
+}
+
+func testReadMediaMetadata(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "input.png")
 	if err := makeGradient(17, 11, 37).SavePNG(path); err != nil {
 		t.Fatal(err)

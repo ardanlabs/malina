@@ -213,7 +213,7 @@ func LibPath() string {
 // and resolves all FFI function pointers used by this package.
 //
 // Load does NOT register ggml backends. Call Init after Load (and before the
-// first context creation) to populate the process-wide ggml backend registry
+// first context creation) to populate Stable Diffusion's ggml backend registry
 // from the same directory.
 //
 // In releases where the ggml backends are statically linked into
@@ -282,17 +282,15 @@ func Load(path string) error {
 }
 
 // Init registers every ggml backend shared library found under path with the
-// process-wide ggml registry. Required when libstable-diffusion was built with
+// Stable Diffusion ggml registry. Required when libstable-diffusion was built with
 // -DGGML_BACKEND_DL=ON, where backends ship as separate libggml-*.so files
 // that don't auto-register on libstable-diffusion load. No-op on static builds
 // because the underlying ggml symbol is either absent or finds nothing to load.
 //
 // Call Init AFTER Load and BEFORE the first context creation.
 //
-// Callers running stable-diffusion alongside another ggml-based library (e.g.
-// llama.cpp via yzma, or whisper.cpp via bucky) that already populated the
-// registry SHOULD skip this call to avoid registering the same physical device
-// twice. Use sd.GGMLBackendDeviceCount() > 0 as the sentinel in that case.
+// On glibc Linux, Stable Diffusion has its own linker namespace. Only skip
+// this call if sd.GGMLBackendDeviceCount() reports devices in its registry.
 func Init(path string) error {
 	if err := ggmlBackendLoadAllFromPath(path); err != nil {
 		return fmt.Errorf("ggml_backend_load_all_from_path: %w", err)
