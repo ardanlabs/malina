@@ -151,7 +151,7 @@ func SetBackendEvalCallback(callback BackendEvalCallback) error {
 		callbackCode = backendEvalCallbackCode
 	}
 	var nilData unsafe.Pointer
-	setBackendEvalCallbackFunc.Call(nil, unsafe.Pointer(&callbackCode), unsafe.Pointer(&nilData))
+	callNative(setBackendEvalCallbackFunc, nil, unsafe.Pointer(&callbackCode), unsafe.Pointer(&nilData))
 	runtime.KeepAlive(backendEvalCallbackFun)
 	return nil
 }

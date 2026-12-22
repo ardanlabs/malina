@@ -100,7 +100,7 @@ func VideoFrameCount(ctx Context, model *ContextParams, requested int32) (int32,
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	var result ffi.Arg
-	videoFrameCountFunc.Call(&result, unsafe.Pointer(&ctx), unsafe.Pointer(&ptr), unsafe.Pointer(&requested))
+	callNative(videoFrameCountFunc, &result, unsafe.Pointer(&ctx), unsafe.Pointer(&ptr), unsafe.Pointer(&requested))
 	if int32(result) == 0 {
 		return 0, fmt.Errorf("video frame count: %s", nativeDiagnostic())
 	}
@@ -173,7 +173,7 @@ func audioFromC(raw *cAudio) (Audio, error) {
 		return Audio{}, err
 	}
 	var data *float32
-	tensorDataFunc.Call(unsafe.Pointer(&data), unsafe.Pointer(&raw.Data))
+	callNative(tensorDataFunc, unsafe.Pointer(&data), unsafe.Pointer(&raw.Data))
 	if data == nil {
 		return Audio{}, fmt.Errorf("reading audio tensor: %s", nativeDiagnostic())
 	}
@@ -223,19 +223,19 @@ func GenerateVideoWithInfo(ctx Context, params VideoGenParams) (VideoGenerationR
 	if err != nil {
 		return VideoGenerationResult{}, err
 	}
-	defer resultFreeFunc.Call(nil, unsafe.Pointer(&result))
+	defer callNative(resultFreeFunc, nil, unsafe.Pointer(&result))
 	frames, err := resultImages(result)
 	if err != nil {
 		return VideoGenerationResult{}, err
 	}
 	var raw *cAudio
-	resultAudioFunc.Call(unsafe.Pointer(&raw), unsafe.Pointer(&result))
+	callNative(resultAudioFunc, unsafe.Pointer(&raw), unsafe.Pointer(&result))
 	audio, err := audioFromC(raw)
 	if err != nil {
 		return VideoGenerationResult{}, err
 	}
 	var fps ffi.Arg
-	resultFPSFunc.Call(&fps, unsafe.Pointer(&result))
+	callNative(resultFPSFunc, &fps, unsafe.Pointer(&result))
 	out := VideoGenerationResult{Frames: frames, Audio: audio, FPS: int32(fps), GenerationInfo: frames[0].GenerationInfo}
 	return out, nil
 }

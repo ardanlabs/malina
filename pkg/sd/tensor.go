@@ -40,7 +40,7 @@ func createTensor(kind int32, shape []int64, data unsafe.Pointer, size uint64) (
 	defer runtime.UnlockOSThread()
 	rank, dims := uint64(len(shape)), unsafe.SliceData(shape)
 	var t uintptr
-	tensorCreateFunc.Call(unsafe.Pointer(&t), unsafe.Pointer(&kind), unsafe.Pointer(&rank), unsafe.Pointer(&dims), unsafe.Pointer(&data), unsafe.Pointer(&size))
+	callNative(tensorCreateFunc, unsafe.Pointer(&t), unsafe.Pointer(&kind), unsafe.Pointer(&rank), unsafe.Pointer(&dims), unsafe.Pointer(&data), unsafe.Pointer(&size))
 	runtime.KeepAlive(shape)
 	if t == 0 {
 		return 0, fmt.Errorf("creating tensor: %s", nativeDiagnostic())
@@ -50,7 +50,7 @@ func createTensor(kind int32, shape []int64, data unsafe.Pointer, size uint64) (
 
 func freeTensor(t uintptr) {
 	if t != 0 {
-		tensorFreeFunc.Call(nil, unsafe.Pointer(&t))
+		callNative(tensorFreeFunc, nil, unsafe.Pointer(&t))
 	}
 }
 
@@ -101,18 +101,18 @@ func tensorShape(t uintptr, kind int32, rank int) ([]int64, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	var typ, dimensions ffi.Arg
-	tensorTypeFunc.Call(&typ, unsafe.Pointer(&t))
+	callNative(tensorTypeFunc, &typ, unsafe.Pointer(&t))
 	if typ == 0 {
 		return nil, fmt.Errorf("reading tensor type: %s", nativeDiagnostic())
 	}
-	tensorRankFunc.Call(&dimensions, unsafe.Pointer(&t))
+	callNative(tensorRankFunc, &dimensions, unsafe.Pointer(&t))
 	if int32(typ) != kind || int(dimensions) != rank {
 		return nil, fmt.Errorf("tensor: got type %d rank %d, want type %d rank %d", typ, dimensions, kind, rank)
 	}
 	shape := make([]int64, rank)
 	for i := range shape {
 		axis := uint64(i)
-		tensorDimFunc.Call(unsafe.Pointer(&shape[i]), unsafe.Pointer(&t), unsafe.Pointer(&axis))
+		callNative(tensorDimFunc, unsafe.Pointer(&shape[i]), unsafe.Pointer(&t), unsafe.Pointer(&axis))
 		if shape[i] <= 0 {
 			return nil, errors.New("tensor: nonpositive media dimension")
 		}
@@ -124,12 +124,12 @@ func tensorBytes(t uintptr) ([]byte, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	var size ffi.Arg
-	tensorSizeFunc.Call(&size, unsafe.Pointer(&t))
+	callNative(tensorSizeFunc, &size, unsafe.Pointer(&t))
 	if t == 0 {
 		return nil, fmt.Errorf("reading tensor size: %s", nativeDiagnostic())
 	}
 	var data *byte
-	tensorDataFunc.Call(unsafe.Pointer(&data), unsafe.Pointer(&t))
+	callNative(tensorDataFunc, unsafe.Pointer(&data), unsafe.Pointer(&t))
 	if data == nil && size != 0 {
 		return nil, fmt.Errorf("reading tensor data: %s", nativeDiagnostic())
 	}

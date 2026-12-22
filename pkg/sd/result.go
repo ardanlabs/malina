@@ -40,7 +40,7 @@ func callResult(fn ffi.Fun, args ...any) (uintptr, error) {
 	args = append(args, unsafe.Pointer(&out))
 	if err := statusCall(fn, args...); err != nil {
 		if result != 0 {
-			resultFreeFunc.Call(nil, unsafe.Pointer(&result))
+			callNative(resultFreeFunc, nil, unsafe.Pointer(&result))
 		}
 		return 0, err
 	}
@@ -54,7 +54,7 @@ func resultImages(result uintptr) ([]SDImage, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	var count ffi.Arg
-	resultCountFunc.Call(&count, unsafe.Pointer(&result))
+	callNative(resultCountFunc, &count, unsafe.Pointer(&result))
 	if count == 0 {
 		return nil, fmt.Errorf("reading native result: empty result: %s", nativeDiagnostic())
 	}
@@ -62,7 +62,7 @@ func resultImages(result uintptr) ([]SDImage, error) {
 	for i := range images {
 		index := uint64(i)
 		var tensor uintptr
-		resultImageFunc.Call(unsafe.Pointer(&tensor), unsafe.Pointer(&result), unsafe.Pointer(&index))
+		callNative(resultImageFunc, unsafe.Pointer(&tensor), unsafe.Pointer(&result), unsafe.Pointer(&index))
 		if tensor == 0 {
 			return nil, fmt.Errorf("reading result image: %s", nativeDiagnostic())
 		}
@@ -71,7 +71,7 @@ func resultImages(result uintptr) ([]SDImage, error) {
 			return nil, err
 		}
 		var info *byte
-		resultInfoFunc.Call(unsafe.Pointer(&info), unsafe.Pointer(&result), unsafe.Pointer(&index))
+		callNative(resultInfoFunc, unsafe.Pointer(&info), unsafe.Pointer(&result), unsafe.Pointer(&index))
 		if info == nil {
 			return nil, fmt.Errorf("reading generation metadata: %s", nativeDiagnostic())
 		}
@@ -86,6 +86,6 @@ func callImageArray(fn ffi.Fun, args ...any) ([]SDImage, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer resultFreeFunc.Call(nil, unsafe.Pointer(&result))
+	defer callNative(resultFreeFunc, nil, unsafe.Pointer(&result))
 	return resultImages(result)
 }

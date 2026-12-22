@@ -172,7 +172,7 @@ func FreeContext(ctx Context) {
 	if ctx == 0 {
 		return
 	}
-	freeSDCtxFunc.Call(nil, unsafe.Pointer(&ctx))
+	callNative(freeSDCtxFunc, nil, unsafe.Pointer(&ctx))
 	clearPromptImage(ctx)
 	progressMu.Lock()
 	delete(generationProgressHandlers, ctx)
