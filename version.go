@@ -1,6 +1,6 @@
 package main
 
-const currentVersion = "1.2.9"
+const currentVersion = "1.3.0"
 
 // Version returns the current version of the malina package.
 func Version() string {

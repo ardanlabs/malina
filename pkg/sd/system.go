@@ -93,7 +93,7 @@ func NumPhysicalCores() int32 {
 }
 
 // GGMLBackendDeviceCount returns the number of ggml backend devices currently
-// registered in the process-wide registry. Callers use this as a sentinel to
+// registered with Stable Diffusion. Callers use this as a sentinel to
 // decide whether to call Init when running alongside other ggml-based
 // libraries in the same process.
 //

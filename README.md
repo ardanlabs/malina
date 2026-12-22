@@ -33,11 +33,12 @@ $ go run ./examples/hello "a lovely cat"
 
 Sometimes there are breaking changes to stable-diffusion.cpp that require an update to malina. Here are the known compatible versions:
 
-| stable-diffusion.cpp | malina      | Linux prebuilt requirements                                        |
-| -------------------- | ----------- | ------------------------------------------------------------------ |
-| master-1288-addada6  | 1.2.9       | CPU/Vulkan/ROCm: Ubuntu 24.04 builds                               |
-| master-1254-25168e5  | 1.2.8       | CPU/Vulkan/ROCm: Ubuntu 24.04 builds                               |
-| master-1218-1f84309  | 1.2.7       | CPU/Vulkan/ROCm: Ubuntu 24.04 builds                               |
+| stable-diffusion.cpp | malina | Linux prebuilt requirements          |
+| -------------------- | ------ | ------------------------------------ |
+| master-1288-addada6  | 1.3.0  | CPU/Vulkan/ROCm: Ubuntu 24.04 builds |
+| master-1288-addada6  | 1.2.9  | CPU/Vulkan/ROCm: Ubuntu 24.04 builds |
+| master-1254-25168e5  | 1.2.8  | CPU/Vulkan/ROCm: Ubuntu 24.04 builds |
+| master-1218-1f84309  | 1.2.7  | CPU/Vulkan/ROCm: Ubuntu 24.04 builds |
 
 ```shell
 $ go install github.com/ardanlabs/malina@v1.2.9
@@ -135,7 +136,7 @@ do not represent runtime memory requirements.
 | `kandinsky-imagesr-2.0-flash`    | ImageSR Flash 2B INT8 for 1× enhancement and 2×/4× upscaling; MIT          |  2.25 GB |
 | `adetailer-face-yolov8n`         | Detect and refine faces                                                    |   1.6 GB |
 | `animatediff-sd1.5`              | Generate video with AnimateDiff                                            |   2.4 GB |
-| `wan2.1-t2v-1.3b`                | Text-to-video with Wan2.1 1.3B and a quantized UMT5 encoder; Apache-2.0   |  6.75 GB |
+| `wan2.1-t2v-1.3b`                | Text-to-video with Wan2.1 1.3B and a quantized UMT5 encoder; Apache-2.0    |  6.75 GB |
 | `wan2.2-s2v-14b`                 | Audio-conditioned video generation                                         |  18.4 GB |
 | `fastwan2.2-ti2v-5b`             | Three-step text/image-to-video with Wan2.2 TI2V; Apache-2.0                |  15.1 GB |
 
@@ -148,11 +149,11 @@ $ malina model pull sd-1.5
 
 Make download commands:
 
-| Command                      | Bundles                                                                                                                                       |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make download-model-mage-flow-turbo` | One bundle by name. Replace `mage-flow-turbo` with any catalog name. |
-| `make download-models`       | All 9 test fixtures: SD 1.5, SDXL, ControlNet Canny, SDXL ControlNet Union, Real-ESRGAN, ADetailer, AnimateDiff, MOSS HQ editing, and ImageSR |
-| `make download-models-all`   | All 24 catalog bundles, including the test fixtures; a large download                                                                        |
+| Command                               | Bundles                                                                                                                                       |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make download-model-mage-flow-turbo` | One bundle by name. Replace `mage-flow-turbo` with any catalog name.                                                                          |
+| `make download-models`                | All 9 test fixtures: SD 1.5, SDXL, ControlNet Canny, SDXL ControlNet Union, Real-ESRGAN, ADetailer, AnimateDiff, MOSS HQ editing, and ImageSR |
+| `make download-models-all`            | All 24 catalog bundles, including the test fixtures; a large download                                                                         |
 
 After `make download-models`, `make test` and `make test-race` configure all
 nine fixtures automatically. `make pull-test-assets` installs the native
