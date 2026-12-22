@@ -84,9 +84,9 @@ func installLogCallback() error {
 
 	var nilData uintptr
 	useOutputThread := uint8(1)
-	callNative(setLogCallbackFunc, nil, unsafe.Pointer(&logCallbackCode), unsafe.Pointer(&nilData), unsafe.Pointer(&useOutputThread))
+	setLogCallbackFunc.Call(nil, unsafe.Pointer(&logCallbackCode), unsafe.Pointer(&nilData), unsafe.Pointer(&useOutputThread))
 	if ggmlLogSetFunc != (ffi.Fun{}) {
-		callNative(ggmlLogSetFunc, nil, unsafe.Pointer(&ggmlLogCode), unsafe.Pointer(&nilData))
+		ggmlLogSetFunc.Call(nil, unsafe.Pointer(&ggmlLogCode), unsafe.Pointer(&nilData))
 	}
 
 	return nil

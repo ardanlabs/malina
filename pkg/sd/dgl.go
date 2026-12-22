@@ -93,7 +93,7 @@ func contextDGL(ctx Context) (uintptr, error) {
 		return 0, unsupported("sd_ctx_get_dgl_ctx")
 	}
 	var dgl uintptr
-	callNative(ctxDGLFunc, unsafe.Pointer(&dgl), unsafe.Pointer(&ctx))
+	ctxDGLFunc.Call(unsafe.Pointer(&dgl), unsafe.Pointer(&ctx))
 	if dgl == 0 {
 		return 0, errors.New("DGL execution context is unavailable")
 	}
@@ -115,7 +115,7 @@ func GenerationMetadata(source string) (string, error) {
 		return "", unsupported("sd_get_generation_metadata")
 	}
 	var out *byte
-	callNative(generationMetadataFunc, unsafe.Pointer(&out), unsafe.Pointer(&p))
+	generationMetadataFunc.Call(unsafe.Pointer(&out), unsafe.Pointer(&p))
 	runtime.KeepAlive(refs)
 	if out == nil {
 		return "", fmt.Errorf("generation metadata: %s", nativeDiagnostic())
@@ -134,7 +134,7 @@ func ReadMediaMetadata(data []byte, includeRaw bool) (string, error) {
 	defer runtime.UnlockOSThread()
 	p, size, raw := unsafe.SliceData(data), uint64(len(data)), boolToU8(includeRaw)
 	var out *byte
-	callNative(readMediaMetadataFunc, unsafe.Pointer(&out), unsafe.Pointer(&p), unsafe.Pointer(&size), unsafe.Pointer(&raw))
+	readMediaMetadataFunc.Call(unsafe.Pointer(&out), unsafe.Pointer(&p), unsafe.Pointer(&size), unsafe.Pointer(&raw))
 	runtime.KeepAlive(data)
 	if out == nil {
 		return "", fmt.Errorf("read media metadata: %s", nativeDiagnostic())
@@ -224,32 +224,32 @@ func RunDGLWithInputs(ctx Context, source string, inputs map[string]any) (map[st
 	runtime.KeepAlive(refs)
 	runtime.KeepAlive(bindings)
 	runtime.KeepAlive(inputs)
-	defer callNative(dglFreeFunc, nil, unsafe.Pointer(&result))
+	defer dglFreeFunc.Call(nil, unsafe.Pointer(&result))
 	if err != nil {
 		return nil, err
 	}
 	var total ffi.Arg
-	callNative(dglCountFunc, &total, unsafe.Pointer(&result))
+	dglCountFunc.Call(&total, unsafe.Pointer(&result))
 	outputs := make(map[string]DGLTensor, int(total))
 	for i := range uint64(total) {
 		var name *byte
-		callNative(dglNameFunc, unsafe.Pointer(&name), unsafe.Pointer(&result), unsafe.Pointer(&i))
+		dglNameFunc.Call(unsafe.Pointer(&name), unsafe.Pointer(&result), unsafe.Pointer(&i))
 		if name == nil {
 			return nil, fmt.Errorf("DGL output name: %s", nativeDiagnostic())
 		}
 		key := cString(name)
 		var tensor uintptr
-		callNative(dglTensorFunc, unsafe.Pointer(&tensor), unsafe.Pointer(&result), unsafe.Pointer(&name))
+		dglTensorFunc.Call(unsafe.Pointer(&tensor), unsafe.Pointer(&result), unsafe.Pointer(&name))
 		if tensor == 0 {
 			return nil, fmt.Errorf("DGL output tensor: %s", nativeDiagnostic())
 		}
 		var kind, rank ffi.Arg
-		callNative(tensorTypeFunc, &kind, unsafe.Pointer(&tensor))
-		callNative(tensorRankFunc, &rank, unsafe.Pointer(&tensor))
+		tensorTypeFunc.Call(&kind, unsafe.Pointer(&tensor))
+		tensorRankFunc.Call(&rank, unsafe.Pointer(&tensor))
 		shape := make([]int64, int(rank))
 		for axis := range shape {
 			index := uint64(axis)
-			callNative(tensorDimFunc, unsafe.Pointer(&shape[axis]), unsafe.Pointer(&tensor), unsafe.Pointer(&index))
+			tensorDimFunc.Call(unsafe.Pointer(&shape[axis]), unsafe.Pointer(&tensor), unsafe.Pointer(&index))
 		}
 		bytes, err := tensorBytes(tensor)
 		if err != nil {

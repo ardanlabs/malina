@@ -73,7 +73,7 @@ func createPostprocessor(purpose string, fn ffi.Fun, values Options) (uintptr, e
 // FreeUpscalerContext releases an upscaler. Zero is ignored.
 func FreeUpscalerContext(ctx UpscalerContext) {
 	if ctx != 0 {
-		callNative(freeUpscalerCtxFunc, nil, unsafe.Pointer(&ctx))
+		freeUpscalerCtxFunc.Call(nil, unsafe.Pointer(&ctx))
 		progressMu.Lock()
 		delete(generationProgressHandlers, Context(ctx))
 		delete(generationProgressOptions, Context(ctx))
@@ -97,7 +97,7 @@ func GetUpscaleFactor(ctx UpscalerContext) (int32, error) {
 		return 0, unsupported("sd_upscaler_get_scale")
 	}
 	var result ffi.Arg
-	callNative(getUpscaleFactorFunc, &result, unsafe.Pointer(&ctx))
+	getUpscaleFactorFunc.Call(&result, unsafe.Pointer(&ctx))
 	return int32(result), nil
 }
 
@@ -112,7 +112,7 @@ func GetUpscalerModelScale(path string) (int32, error) {
 		return 0, err
 	}
 	var result ffi.Arg
-	callNative(getUpscalerScaleFunc, &result, unsafe.Pointer(&p))
+	getUpscalerScaleFunc.Call(&result, unsafe.Pointer(&p))
 	runtime.KeepAlive(refs)
 	return int32(result), nil
 }
@@ -173,7 +173,7 @@ func NewADetailerContext(path string, nThreads int32, backend, paramsBackend str
 // FreeADetailerContext releases a detector. Zero is ignored.
 func FreeADetailerContext(ctx ADetailerContext) {
 	if ctx != 0 {
-		callNative(freeADetailerCtxFunc, nil, unsafe.Pointer(&ctx))
+		freeADetailerCtxFunc.Call(nil, unsafe.Pointer(&ctx))
 	}
 }
 

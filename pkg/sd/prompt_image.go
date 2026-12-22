@@ -61,7 +61,7 @@ func SetPromptImageCallback(ctx Context, callback PromptImageCallback) error {
 		code = promptImageCode
 	}
 	data := uintptr(ctx)
-	callNative(setPromptImageFunc, nil, unsafe.Pointer(&ctx), unsafe.Pointer(&code), unsafe.Pointer(&data))
+	setPromptImageFunc.Call(nil, unsafe.Pointer(&ctx), unsafe.Pointer(&code), unsafe.Pointer(&data))
 	if previous := promptImageHandlers[ctx]; previous != nil {
 		freeTensor(previous.tensor)
 	}

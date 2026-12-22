@@ -33,7 +33,7 @@ $ go run ./examples/hello "a lovely cat"
 
 Sometimes there are breaking changes to stable-diffusion.cpp that require an update to malina. Here are the known compatible versions:
 
-| stable-diffusion.cpp | malina | Linux prebuilt requirements          |
+| stable-diffusion.cpp | malina | Upstream Linux build environment     |
 | -------------------- | ------ | ------------------------------------ |
 | master-1288-addada6  | 1.3.0  | CPU/Vulkan/ROCm: Ubuntu 24.04 builds |
 | master-1288-addada6  | 1.2.9  | CPU/Vulkan/ROCm: Ubuntu 24.04 builds |
@@ -280,6 +280,10 @@ for these platforms:
 | macOS   | arm64 | Metal                   |
 | Windows | amd64 | CPU, CUDA, Vulkan, ROCm |
 | Linux   | amd64 | CPU, Vulkan, ROCm       |
+
+**Ubuntu 26.04 is the minimum supported Ubuntu release starting with Malina 1.3.0.**
+Upstream builds the libraries on Ubuntu 24.04, but that release's glibc
+can crash when Go calls Malina's private GGML instance from another OS thread.
 
 Use the compatible library listed in the grid above. The installer selects
 the default for your Malina installation; you do not need to choose an

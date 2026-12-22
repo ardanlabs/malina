@@ -1,18 +1,13 @@
 package sd
 
 import (
-	"runtime"
 	"unsafe"
 
 	"github.com/ardanlabs/malina/pkg/utils"
-	"github.com/ebitengine/purego"
 	"github.com/jupiterrider/ffi"
 )
 
 var (
-	// locale_t uselocale(locale_t locale);
-	useLocale func(uintptr) uintptr
-
 	// SD_API const char* sd_version(void);
 	versionFunc ffi.Fun
 
@@ -36,17 +31,6 @@ var (
 func loadSystemFuncs(lib ffi.Lib) error {
 	var err error
 
-	// Resolve uselocale through the engine, never through the host libc.
-	if runtime.GOOS == "linux" {
-		if _, err := lib.Get("dlmopen"); err == nil {
-			addr, err := lib.Get("uselocale")
-			if err != nil {
-				return loadError("uselocale", err)
-			}
-			purego.RegisterFunc(&useLocale, addr)
-		}
-	}
-
 	if versionFunc, err = lib.Prep("sd_version", &ffi.TypePointer); err != nil {
 		return loadError("sd_version", err)
 	}
@@ -62,19 +46,6 @@ func loadSystemFuncs(lib ffi.Lib) error {
 	loadGGMLBackendFuncs(lib)
 
 	return nil
-}
-
-// dlmopen initializes the private glibc's character tables on the loading
-// thread only. Go can enter the engine on any thread. Select that libc's
-// global locale on the calling thread before native code uses isspace etc.
-func callNative(fn ffi.Fun, ret any, args ...any) {
-	if useLocale != nil {
-		runtime.LockOSThread()
-		defer runtime.UnlockOSThread()
-		const lcGlobalLocale = ^uintptr(0)
-		useLocale(lcGlobalLocale)
-	}
-	fn.Call(ret, args...)
 }
 
 func loadGGMLBackendFuncs(lib ffi.Lib) {
@@ -94,7 +65,7 @@ func loadGGMLBackendFuncs(lib ffi.Lib) {
 // Version returns the stable-diffusion.cpp library version string.
 func Version() string {
 	var ptr *byte
-	callNative(versionFunc, unsafe.Pointer(&ptr))
+	versionFunc.Call(unsafe.Pointer(&ptr))
 	if ptr == nil {
 		return ""
 	}
@@ -106,7 +77,7 @@ func Version() string {
 // backend availability).
 func SystemInfo() string {
 	var ptr *byte
-	callNative(getSystemInfoFunc, unsafe.Pointer(&ptr))
+	getSystemInfoFunc.Call(unsafe.Pointer(&ptr))
 	if ptr == nil {
 		return ""
 	}
@@ -117,7 +88,7 @@ func SystemInfo() string {
 // stable-diffusion.cpp on the current host.
 func NumPhysicalCores() int32 {
 	var result ffi.Arg
-	callNative(getNumPhysicalCoresFunc, unsafe.Pointer(&result))
+	getNumPhysicalCoresFunc.Call(unsafe.Pointer(&result))
 	return int32(result)
 }
 
@@ -135,7 +106,7 @@ func GGMLBackendDeviceCount() int {
 		return -1
 	}
 	var result ffi.Arg
-	callNative(ggmlBackendDevCountFunc, unsafe.Pointer(&result))
+	ggmlBackendDevCountFunc.Call(unsafe.Pointer(&result))
 	return int(result)
 }
 
@@ -159,6 +130,6 @@ func ggmlBackendLoadAllFromPath(dirPath string) error {
 	if err != nil {
 		return err
 	}
-	callNative(ggmlBackendLoadAllFromPathFunc, nil, unsafe.Pointer(&cpath))
+	ggmlBackendLoadAllFromPathFunc.Call(nil, unsafe.Pointer(&cpath))
 	return nil
 }

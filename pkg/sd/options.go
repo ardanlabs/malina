@@ -99,7 +99,7 @@ func loadOptionFuncs(lib ffi.Lib) error {
 
 func nativeDiagnostic() string {
 	var p *byte
-	callNative(lastErrorFunc, unsafe.Pointer(&p))
+	lastErrorFunc.Call(unsafe.Pointer(&p))
 	return cString(p)
 }
 
@@ -111,7 +111,7 @@ func statusCall(fn ffi.Fun, args ...any) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	var status ffi.Arg
-	callNative(fn, &status, args...)
+	fn.Call(&status, args...)
 	if Status(int32(status)) != StatusOK {
 		return &NativeError{Status: Status(int32(status)), Message: nativeDiagnostic()}
 	}
@@ -126,14 +126,14 @@ func newOptions(purpose string) (*nativeOptions, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	o := nativeOptions{}
-	callNative(fn, unsafe.Pointer(&o.ptr))
+	fn.Call(unsafe.Pointer(&o.ptr))
 	if o.ptr == 0 {
 		return nil, &NativeError{Status: StatusOutOfMemory, Message: nativeDiagnostic()}
 	}
 	return &o, nil
 }
 
-func (o *nativeOptions) free() { callNative(optionFreeFunc, nil, unsafe.Pointer(&o.ptr)) }
+func (o *nativeOptions) free() { optionFreeFunc.Call(nil, unsafe.Pointer(&o.ptr)) }
 
 func (o *nativeOptions) apply(values Options) error {
 	for _, key := range slices.Sorted(maps.Keys(values)) {
