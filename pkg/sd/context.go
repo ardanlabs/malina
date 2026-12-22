@@ -8,6 +8,25 @@ import (
 	"github.com/jupiterrider/ffi"
 )
 
+// AttnType selects a native attention implementation or a module assignment
+// such as "auto,diffusion=sage2,vae=off". The native library validates it.
+type AttnType string
+
+// Attention modes other than auto, flash and off apply only to diffusion.
+const (
+	AttnAuto          AttnType = "auto"
+	AttnFlash         AttnType = "flash"
+	AttnOff           AttnType = "off"
+	AttnSage          AttnType = "sage"
+	AttnSage1         AttnType = "sage1"
+	AttnSage2         AttnType = "sage2"
+	AttnSage2PlusPlus AttnType = "sage2++"
+	AttnSage3         AttnType = "sage3"
+	AttnInt8          AttnType = "int8"
+	AttnSol           AttnType = "sol"
+	AttnSpark         AttnType = "spark"
+)
+
 // ContextParams configures model loading. Start with ContextParamsInit.
 // Fields equal to its defaults are left unset in native options, allowing model
 // recipes to choose defaults. Options explicitly overrides fields, including
@@ -62,6 +81,7 @@ type ContextParams struct {
 	SageAttn                    bool
 	ConditioningCacheSize       int32
 	BatchedCFG                  bool
+	AttnType                    AttnType // When set, overrides the legacy Flash and Sage flags.
 	FlashAttnMode               string
 	ConvDirectMode              string
 	Options                     Options

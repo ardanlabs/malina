@@ -36,6 +36,30 @@ func TestEmptyContextGenerationFails(t *testing.T) {
 	}
 }
 
+func TestContextAttention(t *testing.T) {
+	testSetup(t)
+	p := ContextParamsInit()
+	for _, mode := range []AttnType{
+		AttnAuto, AttnFlash, AttnOff, AttnSage, AttnSage1, AttnSage2,
+		AttnSage2PlusPlus, AttnSage3, AttnInt8, AttnSol, AttnSpark,
+		"auto,diffusion=sage2,vae=off",
+	} {
+		p.AttnType = mode
+		ctx, err := NewContext(p)
+		if err != nil {
+			t.Fatalf("attention %q: %v", mode, err)
+		}
+		FreeContext(ctx)
+	}
+	p.AttnType = "vae=sage3"
+	ctx, err := NewContext(p)
+	defer FreeContext(ctx)
+	var native *NativeError
+	if !errors.As(err, &native) || !strings.Contains(native.Message, "attn_type") {
+		t.Fatalf("diffusion-only mode on VAE: got %v, want native attn_type error", err)
+	}
+}
+
 func TestContextOptionValidation(t *testing.T) {
 	testSetup(t)
 	for _, tc := range []struct {

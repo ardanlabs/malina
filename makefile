@@ -12,7 +12,9 @@ MODELS_DIR    ?= $(HOME)/.kronk/malina-models
 TEST_BUNDLES := sd-1.5 controlnet-canny-sd1.5 realesrgan-x4-anime \
 	adetailer-face-yolov8n animatediff-sd1.5 sdxl-base-1.0 \
 	controlnet-union-sdxl moss-image-edit-hq kandinsky-imagesr-2.0
-EXTRA_BUNDLES := kandinsky-imagesr-2.0-flash wan2.2-s2v-14b llada-image-turbo z-image-turbo \
+
+EXTRA_BUNDLES := kandinsky-imagesr-2.0-int8 kandinsky-imagesr-2.0-flash \
+	wan2.1-t2v-1.3b wan2.2-s2v-14b flux2-klein-4b llada-image-turbo z-image-turbo \
 	mage-flow-turbo mage-flow-edit-turbo minit2i-b-16 moss-image-sft \
 	z-image-turbo-controlnet-union flux2-klein-base-4b nucleus-image fastwan2.2-ti2v-5b
 
@@ -345,6 +347,13 @@ example-adetailer:
 
 example-animatediff:
 	go run ./examples/animatediff
+
+# These examples use opt-in bundles outside the nine core fixtures.
+example-klein:
+	go run ./examples/klein
+
+example-wan:
+	go run ./examples/wan
 
 # Requires the MOSS editing bundle (~10.8 GB), included in download-models.
 example-moss-image-edit:

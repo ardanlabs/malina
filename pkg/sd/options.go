@@ -145,6 +145,9 @@ func (o *nativeOptions) apply(values Options) error {
 }
 
 func (o *nativeOptions) set(key string, value any) error {
+	if mode, ok := value.(AttnType); ok {
+		value = string(mode)
+	}
 	k, err := utils.BytePtrFromString(key)
 	if err != nil {
 		return err

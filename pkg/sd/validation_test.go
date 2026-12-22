@@ -77,6 +77,8 @@ func TestKandinskyImageSRValidation(t *testing.T) {
 		{"missing VAE", testMarshalImage(1), KandinskyImageSRParams{DiffusionModelPath: "model", Scale: 2}},
 		{"zero scale", testMarshalImage(1), KandinskyImageSRParams{DiffusionModelPath: "model", VAEPath: "vae"}},
 		{"unsupported scale", testMarshalImage(1), KandinskyImageSRParams{DiffusionModelPath: "model", VAEPath: "vae", Scale: 3}},
+		{"negative creativity", testMarshalImage(1), KandinskyImageSRParams{DiffusionModelPath: "model", VAEPath: "vae", Scale: 1, Creativity: new(-1)}},
+		{"excess creativity", testMarshalImage(1), KandinskyImageSRParams{DiffusionModelPath: "model", VAEPath: "vae", Scale: 4, Creativity: new(9)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := UpscaleKandinskyImage(1, tc.image, tc.params); err == nil {

@@ -24,8 +24,10 @@ make bench-all MALINA_LIB="$PWD/lib" BENCHTIME=1x
 
 ## Malina 1.2.9 results (December 22, 2026)
 
-All 21 bundles passed the uncached test run. All 15 benchmarks completed
-with one untimed warm-up and `b.N=1`. [Compare the three historical
+All 24 bundles passed the uncached test run. All 18 benchmarks completed
+with one untimed warm-up and `b.N=1`. The first run covered 21 bundles and
+15 benchmarks. The [full catalog rerun](#full-catalog-rerun) adds three bundles
+and preserves every repeat. [Compare the three historical
 workloads with v1.2.8](#malina-128--129-comparison). The extended workloads
 establish a new baseline. Bytes and allocations cover Go memory only.
 
@@ -64,6 +66,39 @@ prompt. Wan S2V uses a portrait and driving audio.
 | --- | ---: | ---: | ---: | ---: | ---: |
 | fastwan2.2-ti2v-5b | 3 | 16,810,316,917 | 16.81 | 727,512 | 526 |
 | wan2.2-s2v-14b | 2 | 10,409,243,542 | 10.41 | 785,376 | 661 |
+
+### Full catalog rerun
+
+The same commands, hardware and settings produced these results after the
+catalog expansion. Both ImageSR bundles upscale the same 137×93 gradient.
+Both Klein bundles generate from text without a reference image.
+
+| Bundle | Output | Steps | ns/op | s/img | B/op | allocs/op |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| sd-1.5 | 512×512 | 20 | 3,404,889,542 | 3.405 | 804,784 | 284 |
+| sdxl-base-1.0 | 512×512 | 20 | 4,327,535,209 | 4.328 | 805,264 | 285 |
+| sd-1.5 img2img | 512×512 | 16 | 3,136,594,459 | 3.137 | 805,200 | 304 |
+| kandinsky-imagesr-2.0-int8 | 274×186 | 1 | 5,082,968,625 | 5.083 | 350,408 | 226 |
+| kandinsky-imagesr-2.0-flash | 274×186 | 1 | 1,014,066,458 | 1.014 | 337,696 | 253 |
+| mage-flow-turbo | 512×512 | 4 | 526,016,875 | 0.5260 | 802,096 | 226 |
+| mage-flow-edit-turbo | 512×512 | 4 | 1,350,280,541 | 1.350 | 804,696 | 282 |
+| minit2i-b-16 | 512×512 | 100 | 4,990,190,625 | 4.990 | 838,176 | 978 |
+| nucleus-image | 512×512 | 24 | 64,226,396,500 | 64.23 | 814,440 | 429 |
+| llada-image-turbo | 512×512 | 4 | 2,535,860,084 | 2.536 | 802,360 | 237 |
+| z-image-turbo | 512×512 | 8 | 3,828,552,916 | 3.829 | 802,464 | 242 |
+| moss-image-sft | 512×512 | 20 | 15,519,180,000 | 15.52 | 810,000 | 387 |
+| z-image-turbo-controlnet-union | 512×512 | 8 | 6,491,860,084 | 6.492 | 807,264 | 302 |
+| flux2-klein-4b | 512×512 | 4 | 1,688,801,834 | 1.689 | 802,112 | 241 |
+| flux2-klein-base-4b | 512×512 | 20 | 12,660,416,667 | 12.66 | 809,544 | 391 |
+
+Each video contains nine 192×128 frames at 16 fps. Wan2.1 and FastWan use the
+same text prompt. Wan2.1 uses Euler, CFG 6 and flow shift 3.
+
+| Bundle | Steps | ns/op | s/video | B/op | allocs/op |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| wan2.1-t2v-1.3b | 20 | 10,128,237,042 | 10.13 | 734,800 | 681 |
+| fastwan2.2-ti2v-5b | 3 | 16,356,587,875 | 16.36 | 727,512 | 526 |
+| wan2.2-s2v-14b | 2 | 10,047,948,334 | 10.05 | 785,360 | 661 |
 
 ## Metal checks on December 22, 2026
 
@@ -434,7 +469,8 @@ three `make bench` targets before the extended set. Batched CFG changed
 from forced off to native on, so the deltas compare release defaults and
 do not isolate the effect of the native library.
 
-Each workload has one observation per release. Negative time changes mean
+Each historical workload has one observation for 1.2.8 and two for 1.2.9.
+The rerun rows use the same 1.2.8 baseline. Negative time changes mean
 faster and positive mean slower, calculated as (current ns/op ÷ previous
 ns/op − 1) × 100 before rounding. These samples do not establish a speedup.
 The extended workloads have no matching measurements at `v1.2.8`.
@@ -444,3 +480,6 @@ The extended workloads have no matching measurements at `v1.2.8`.
 | SD 1.5 text-to-image | 4.155365625 | 3.653945667 | −0.501419958 | −12.07% | 808,120 → 804,784 | −3,336 | 360 → 284 | −76 |
 | SDXL text-to-image | 5.777014167 | 4.541264375 | −1.235749792 | −21.39% | 808,600 → 805,280 | −3,320 | 361 → 285 | −76 |
 | SD 1.5 img2img | 3.717667750 | 3.100208250 | −0.617459500 | −16.61% | 807,992 → 805,552 | −2,440 | 366 → 305 | −61 |
+| SD 1.5 text-to-image, rerun | 4.155365625 | 3.404889542 | −0.750476083 | −18.06% | 808,120 → 804,784 | −3,336 | 360 → 284 | −76 |
+| SDXL text-to-image, rerun | 5.777014167 | 4.327535209 | −1.449478958 | −25.09% | 808,600 → 805,264 | −3,336 | 361 → 285 | −76 |
+| SD 1.5 img2img, rerun | 3.717667750 | 3.136594459 | −0.581073291 | −15.63% | 807,992 → 805,200 | −2,792 | 366 → 304 | −62 |

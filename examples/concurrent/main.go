@@ -30,7 +30,8 @@ type generation struct {
 
 func main() {
 	// Edit these values to customize the example.
-	workers := 2 // Each worker loads an independent native context and model.
+	workers := 2             // Each worker loads an independent native context and model.
+	attention := sd.AttnAuto // Try sd.AttnOff to disable optimized attention.
 	steps := int32(10)
 	size := int32(512)
 	prompt := "two red sailboats crossing a calm mountain lake at sunrise"
@@ -67,6 +68,7 @@ func main() {
 	for i := range contexts {
 		params := sd.ContextParamsInit()
 		params.ModelPath = modelPath
+		params.AttnType = attention
 
 		started := time.Now()
 		ctx, err := sd.NewContext(params)
@@ -75,9 +77,13 @@ func main() {
 		}
 		contexts[i] = ctx
 		defer sd.FreeContext(ctx)
+		if err := sd.PreloadModels(ctx); err != nil {
+			log.Fatalf("preload context %d: %v", i, err)
+		}
 		fmt.Printf("context %d loaded in %s\n", i, time.Since(started).Round(time.Millisecond))
 	}
 
+	// Preloading fills the model cache. Warm up sampling separately before timing.
 	warmParams := sd.ImgGenParamsInit()
 	warmParams.Prompt = prompt
 	warmParams.Width = 64
