@@ -82,7 +82,7 @@ func catalogImageParams(t testing.TB, name string) ImgGenParams {
 	p.Prompt, p.Seed = "a red sailboat on a blue lake", 73
 	p.Sampler = SampleEuler
 	switch name {
-	case "mage-flow-turbo", "mage-flow-edit-turbo", "llada-image-turbo":
+	case "mage-flow-turbo", "mage-flow-edit-turbo", "llada-image-turbo", "flux2-klein-4b":
 		p.Steps, p.CFGScale = 4, 1
 		if name == "mage-flow-edit-turbo" {
 			p.Prompt = "Add a red sailboat to the scene."
@@ -114,9 +114,12 @@ func catalogVideoParams(t testing.TB, name string) VideoGenParams {
 		t.Fatal(err)
 	}
 	p.Width, p.Height, p.VideoFrames, p.Seed = 192, 128, 9, 73
+	p.Prompt = "a red sailboat crossing a blue lake"
 	switch name {
+	case "wan2.1-t2v-1.3b":
+		p.Sample.Method, p.Sample.Steps, p.Sample.Guidance.TextCFG = SampleEuler, 20, 6
+		p.Sample.FlowShift = 3
 	case "fastwan2.2-ti2v-5b":
-		p.Prompt = "a red sailboat crossing a blue lake"
 		p.Sample.Method, p.Sample.Steps, p.Sample.Guidance.TextCFG = SampleLCM, 3, 1
 		p.Sample.CustomSigmas = []float32{1, .757, .522, 0}
 	case "wan2.2-s2v-14b":
@@ -139,6 +142,34 @@ func catalogVideoParams(t testing.TB, name string) VideoGenParams {
 	return p
 }
 
+func catalogEnhancer(name string) func(Context, SDImage, KandinskyImageSRParams) (SDImage, error) {
+	if name == "kandinsky-imagesr-2.0-flash" {
+		return UpscaleKandinskyFlashImage
+	}
+	return UpscaleKandinskyImage
+}
+
+func catalogUpscaler(t testing.TB, name string, c ContextParams) func(int32) SDImage {
+	t.Helper()
+	enhance := catalogEnhancer(name)
+	ctx, err := NewContext(ContextParamsInit())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { FreeContext(ctx) })
+	input := makeGradient(137, 93, 37)
+	p := KandinskyImageSRParamsInit()
+	p.DiffusionModelPath, p.VAEPath = c.DiffusionModelPath, c.VAEPath
+	return func(scale int32) SDImage {
+		p.Scale = scale
+		img, err := enhance(ctx, input, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+}
+
 func TestCatalogGeneration(t *testing.T) {
 	if os.Getenv("MALINA_ALL_MODELS_DIR") == "" {
 		t.Skip("run make test-all for extended model coverage")
@@ -148,8 +179,26 @@ func TestCatalogGeneration(t *testing.T) {
 		t.Run(bundle.Name, func(t *testing.T) {
 			c := catalogContext(t, bundle)
 			switch bundle.Name {
-			case "wan2.2-s2v-14b", "fastwan2.2-ti2v-5b":
+			case "kandinsky-imagesr-2.0-flash", "kandinsky-imagesr-2.0-int8":
+				p := KandinskyImageSRParamsInit()
+				p.DiffusionModelPath, p.VAEPath = c.DiffusionModelPath, c.VAEPath
+				checkKandinskyEnhancement(t, p, catalogEnhancer(bundle.Name))
+				upscale := catalogUpscaler(t, bundle.Name, c)
+				for _, scale := range []int32{2, 4} {
+					img := upscale(scale)
+					w, h := uint32(scale*137), uint32(scale*93)
+					if img.Width != w || img.Height != h || img.Channel != 3 || len(img.Data) != int(w*h*3) {
+						t.Fatalf("ImageSR: got %dx%dx%d, %d bytes, want %dx%dx3", img.Width, img.Height, img.Channel, len(img.Data), w, h)
+					}
+					if bytes.Equal(img.Data[3:], img.Data[:len(img.Data)-3]) {
+						t.Fatal("ImageSR returned uniform pixels")
+					}
+				}
+			case "wan2.1-t2v-1.3b", "wan2.2-s2v-14b", "fastwan2.2-ti2v-5b":
 				p := catalogVideoParams(t, bundle.Name)
+				if bundle.Name == "wan2.2-s2v-14b" {
+					requireMetalExecution(t, nil, "wav2vec2", "t5")
+				}
 				ctx, err := NewContext(c)
 				if err != nil {
 					t.Fatal(err)
@@ -171,7 +220,13 @@ func TestCatalogGeneration(t *testing.T) {
 					t.Error("first and last frames are identical")
 				}
 			default:
-				assertGenerateSmoke(t, c, catalogImageParams(t, bundle.Name))
+				p := catalogImageParams(t, bundle.Name)
+				assertGenerateSmoke(t, c, p)
+				if bundle.Name == "flux2-klein-4b" {
+					p.Prompt = "Add a red sailboat to the scene."
+					p.RefImages = []SDImage{makeGradient(384, 256, 37)}
+					assertGenerateSmoke(t, c, p)
+				}
 			}
 		})
 	}
@@ -186,7 +241,14 @@ func BenchmarkCatalogGeneration(b *testing.B) {
 		b.Run(bundle.Name, func(b *testing.B) {
 			c := catalogContext(b, bundle)
 			switch bundle.Name {
-			case "wan2.2-s2v-14b", "fastwan2.2-ti2v-5b":
+			case "kandinsky-imagesr-2.0-flash", "kandinsky-imagesr-2.0-int8":
+				upscale := catalogUpscaler(b, bundle.Name, c)
+				upscale(2)
+				for b.Loop() {
+					upscale(2)
+				}
+				b.ReportMetric(b.Elapsed().Seconds()/float64(b.N), "s/img")
+			case "wan2.1-t2v-1.3b", "wan2.2-s2v-14b", "fastwan2.2-ti2v-5b":
 				p := catalogVideoParams(b, bundle.Name)
 				ctx, err := NewContext(c)
 				if err != nil {

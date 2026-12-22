@@ -5,6 +5,7 @@ package sd
 import (
 	"bytes"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/ardanlabs/malina/pkg/download"
@@ -341,6 +342,38 @@ func TestEditMOSSImage(t *testing.T) {
 	}
 }
 
+func checkKandinskyEnhancement(t *testing.T, params KandinskyImageSRParams, enhance func(Context, SDImage, KandinskyImageSRParams) (SDImage, error)) {
+	t.Helper()
+	ctx, err := NewContext(ContextParamsInit())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer FreeContext(ctx)
+	input := makeGradient(137, 93, 37)
+	params.Scale = 1
+	var previous []byte
+	for _, tc := range []struct {
+		level *int
+		step  string
+	}{{new(0), "0.005"}, {nil, "0.05"}, {new(8), "0.118"}} {
+		params.Creativity = tc.level
+		img, err := enhance(ctx, input, params)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(img.GenerationInfo, "timestep = "+tc.step+"\n") {
+			t.Errorf("1x replay script missing calibrated timestep %s", tc.step)
+		}
+		if img.Width != input.Width || img.Height != input.Height || img.Channel != 3 || len(img.Data) != len(input.Data) {
+			t.Fatalf("1x: got %dx%dx%d, %d bytes, want 137x93x3", img.Width, img.Height, img.Channel, len(img.Data))
+		}
+		if bytes.Equal(img.Data, input.Data) || bytes.Equal(img.Data, previous) {
+			t.Fatal("1x enhancement ignored the model or creativity level")
+		}
+		previous = img.Data
+	}
+}
+
 func TestUpscaleKandinskyImage(t *testing.T) {
 	testSetup(t)
 	bundleDir := testEnvBundleDir(t, "MALINA_IMAGESR_TEST_DIR")
@@ -348,6 +381,12 @@ func TestUpscaleKandinskyImage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	p := KandinskyImageSRParamsInit()
+	p.DiffusionModelPath = manifest.Files[string(download.RoleDiffusion)]
+	p.VAEPath = manifest.Files[string(download.RoleVAE)]
+	t.Run("1x creativity", func(t *testing.T) {
+		checkKandinskyEnhancement(t, p, UpscaleKandinskyImage)
+	})
 	for _, tc := range []struct {
 		name          string
 		scale         int32
@@ -362,9 +401,7 @@ func TestUpscaleKandinskyImage(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { FreeContext(ctx) }()
-			params := KandinskyImageSRParamsInit()
-			params.DiffusionModelPath = manifest.Files[string(download.RoleDiffusion)]
-			params.VAEPath = manifest.Files[string(download.RoleVAE)]
+			params := p
 			params.Scale = tc.scale
 			input := makeGradient(tc.width, tc.height, 37)
 			before := append([]byte(nil), input.Data...)

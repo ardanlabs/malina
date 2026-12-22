@@ -40,7 +40,7 @@ var (
 // Bumping this value is a deliberate, reviewable change that should be paired
 // with regenerating that manifest and re-running the FFI and model tests in
 // pkg/sd.
-const DefaultSDVersion = "master-1254-25168e5@sha256:882fbc09f316fc462d89ffba0e363154014b3681f5864a40653eb5c032464fa0"
+const DefaultSDVersion = "master-1288-addada6@sha256:4b770134c949541f7347c6ac8564c67281ef66fb7f5f62cedc930e782e5db4a0"
 
 // SDRepo is the upstream GitHub repo we fetch prebuilt libraries from.
 const SDRepo = "leejet/stable-diffusion.cpp"
@@ -200,7 +200,7 @@ func LibraryName(operatingSystem string) string {
 //	architecture: "amd64" or "arm64"
 //	osName:       "linux", "darwin", or "windows"
 //	processor:    "cpu", "cuda", "metal", "vulkan", or "rocm"
-//	version:      a leejet release tag (e.g. "master-1254-25168e5")
+//	version:      a leejet release tag (e.g. "master-1288-addada6")
 //	dest:         destination directory for the extracted libraries
 func Get(architecture, osName, processor, version, dest string) error {
 	return GetWithProgress(architecture, osName, processor, version, dest, ProgressTracker)

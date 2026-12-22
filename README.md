@@ -35,12 +35,12 @@ Sometimes there are breaking changes to stable-diffusion.cpp that require an upd
 
 | stable-diffusion.cpp | malina      | Linux prebuilt requirements                                        |
 | -------------------- | ----------- | ------------------------------------------------------------------ |
+| master-1288-addada6  | 1.2.9       | CPU/Vulkan/ROCm: Ubuntu 24.04 builds                               |
 | master-1254-25168e5  | 1.2.8       | CPU/Vulkan/ROCm: Ubuntu 24.04 builds                               |
 | master-1218-1f84309  | 1.2.7       | CPU/Vulkan/ROCm: Ubuntu 24.04 builds                               |
-| master-1171-f93d45b  | 1.2.6       | CPU/Vulkan: Ubuntu 26.04 (glibc ≥2.43); ROCm archive: Ubuntu 24.04 |
 
 ```shell
-$ go install github.com/ardanlabs/malina@v1.2.8
+$ go install github.com/ardanlabs/malina@v1.2.9
 $ malina install -u -lib ./lib
 ```
 
@@ -125,13 +125,17 @@ do not represent runtime memory requirements.
 | `moss-image-edit-hq`             | Instruction-based MOSS SFT image editing with armV5 LoRA and vision        |  10.8 GB |
 | `llada-image-turbo`              | Text-to-image generation and image editing                                 |  20.2 GB |
 | `nucleus-image`                  | Sparse MoE text-to-image; Q5_1 diffusion and Qwen3-VL encoder; Apache-2.0  |  18.0 GB |
+| `flux2-klein-4b`                 | Four-step FLUX generation and reference-image editing; Apache-2.0          |   5.3 GB |
 | `flux2-klein-base-4b`            | Undistilled FLUX generation and reference-image editing; Apache-2.0        |   5.3 GB |
 | `controlnet-canny-sd1.5`         | Guide image generation with Canny edges                                    |   2.3 GB |
 | `z-image-turbo-controlnet-union` | Guide Z-Image generation with supplied control maps                        |  13.4 GB |
 | `realesrgan-x4-anime`            | Enlarge anime-style images 4×                                              |    18 MB |
-| `kandinsky-imagesr-2.0`          | Diffusion-based 2×/4× super-resolution with an embedded workflow; MIT      |   8.1 GB |
+| `kandinsky-imagesr-2.0`          | ImageSR 4B for 1× enhancement and 2×/4× upscaling; MIT                     |   8.1 GB |
+| `kandinsky-imagesr-2.0-int8`     | ImageSR 4B INT8 for 1× enhancement and 2×/4× upscaling; MIT                |  4.17 GB |
+| `kandinsky-imagesr-2.0-flash`    | ImageSR Flash 2B INT8 for 1× enhancement and 2×/4× upscaling; MIT          |  2.25 GB |
 | `adetailer-face-yolov8n`         | Detect and refine faces                                                    |   1.6 GB |
 | `animatediff-sd1.5`              | Generate video with AnimateDiff                                            |   2.4 GB |
+| `wan2.1-t2v-1.3b`                | Text-to-video with Wan2.1 1.3B and a quantized UMT5 encoder; Apache-2.0   |  6.75 GB |
 | `wan2.2-s2v-14b`                 | Audio-conditioned video generation                                         |  18.4 GB |
 | `fastwan2.2-ti2v-5b`             | Three-step text/image-to-video with Wan2.2 TI2V; Apache-2.0                |  15.1 GB |
 
@@ -148,7 +152,7 @@ Make download commands:
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `make download-model-mage-flow-turbo` | One bundle by name. Replace `mage-flow-turbo` with any catalog name. |
 | `make download-models`       | All 9 test fixtures: SD 1.5, SDXL, ControlNet Canny, SDXL ControlNet Union, Real-ESRGAN, ADetailer, AnimateDiff, MOSS HQ editing, and ImageSR |
-| `make download-models-all`   | All 20 catalog bundles, including the test fixtures; a large download                                                                        |
+| `make download-models-all`   | All 24 catalog bundles, including the test fixtures; a large download                                                                        |
 
 After `make download-models`, `make test` and `make test-race` configure all
 nine fixtures automatically. `make pull-test-assets` installs the native
@@ -164,8 +168,8 @@ make bench-all MALINA_LIB="$PWD/lib" BENCHTIME=1x
 ```
 
 `test-all` runs the nine core fixtures plus real image and video generation
-for the other eleven bundles. Missing fixtures fail the run. `bench-all` adds
-those eleven workloads to the three historical `make bench` measurements.
+for the other fifteen bundles. Missing fixtures fail the run. `bench-all` adds
+those fifteen workloads to the three historical `make bench` measurements.
 
 GitHub Actions keeps the primary checks model-free. Linux runs separate CPU
 jobs for ControlNet Canny, Real-ESRGAN, ADetailer, and AnimateDiff. Windows
@@ -176,22 +180,34 @@ directory, pass the same `MODELS_DIR` to the Make download and test targets.
 All catalog bundles are ungated. Check `malina model info <name>` for each
 bundle's license before use.
 
-On macOS, `sd.NewContext` and `sd.SetContextModelOptions` use `te=cpu` when
-you configure `AudioEncoderPath` for Wan S2V and the encoders would default
-to Metal. This avoids a [Wav2Vec2 crash](https://github.com/leejet/stable-diffusion.cpp/issues/2629).
-Malina logs a warning when it applies the fallback. Text and audio encoding
-can take longer, but diffusion and VAE placement stay unchanged. An explicit
-text encoder assignment takes precedence. **Forcing `te=MTL0` can crash the
-process.** The native Wan loader uses `te` for both encoders, so setting
-`audio_encoder=cpu` alone does not select the audio device.
+On macOS, upgrade the library before using Malina 1.2.9. Metal now runs
+[batched CFG](https://github.com/leejet/stable-diffusion.cpp/issues/2149) and
+both [Wan S2V encoders](https://github.com/leejet/stable-diffusion.cpp/issues/2629)
+by default. To reproduce the old settings, set `ContextParams.BatchedCFG = false`
+and, for Wan S2V, `ContextParams.Backend = "te=cpu"`. The `te` assignment
+controls both T5 and Wav2Vec2. Older builds can crash without the CPU override.
 
-Separately, Malina disables batched CFG for Metal diffusion to avoid
-[white images from group normalization](https://github.com/leejet/stable-diffusion.cpp/issues/2149).
+To check model loading before serving requests, call `sd.PreloadModels(ctx)`
+after `sd.NewContext` or `sd.SetContextModelOptions`. It fills the component
+cache without sampling. Use an idle context with `run_once` off. `EagerLoad`
+and the RAM and VRAM budgets still control weight placement.
 
-For `flux2-klein-base-4b`, load the manifest's `diffusion`, `llm`, and `vae`
-files into the matching `sd.ContextParams` paths. This is the undistilled
-model. Start with 20 steps and CFG 4. For editing, pass reference images
-through `sd.ImgGenParams.RefImages` rather than `InitImage`.
+Set `ContextParams.AttnType` to `sd.AttnAuto`, `sd.AttnFlash` or `sd.AttnOff`
+to select attention for generation. Diffusion also supports `sd.AttnSage`,
+`sd.AttnSage1`, `sd.AttnSage2`, `sd.AttnSage2PlusPlus`, `sd.AttnSage3`,
+`sd.AttnInt8`, `sd.AttnSol` and `sd.AttnSpark` on compatible hardware.
+For per-module selection, use `p.AttnType = "auto,diffusion=sage2,vae=off"`.
+Leaving `AttnType` empty preserves the legacy Flash and Sage settings.
+An explicit mode takes precedence over those settings, and
+`Options["attn_type"]` overrides the typed field.
+
+For both Klein bundles, set `DiffusionModelPath`, `LLMPath` and `VAEPath`
+from the manifest. Use four Euler steps and CFG 1 for `flux2-klein-4b`,
+or 20 Euler steps and CFG 4 for the undistilled `flux2-klein-base-4b`.
+For editing, pass references through `sd.ImgGenParams.RefImages` rather than
+`InitImage`. If you installed the old gated Klein bundle, run `malina model
+pull flux2-klein-4b` again to get `flux2-vae.safetensors` and a new manifest.
+Each bundle stores its own copy of the encoder and VAE.
 
 For `mage-flow-turbo` and `mage-flow-edit-turbo`, set `DiffusionModelPath`,
 `LLMPath`, and `VAEPath` from the manifest. Start with four Euler steps, CFG 1,
@@ -203,17 +219,25 @@ For `minit2i-b-16`, set `DiffusionModelPath` and point `T5XXLPath` at the
 FLAN-T5 Large encoder. Leave `VAEPath` empty. Upstream recommends 512×512,
 100 Euler steps and CFG 6. The small download does not imply fast generation.
 
-`kandinsky-imagesr-2.0` is ungated, opt-in, and pins its transformer and FLUX
-VAE to one immutable upstream revision. Its embedded workflow and
-`sd.UpscaleKandinskyImage` API provide 2×/4× super-resolution without an external
-DGL script. See the [ImageSR example](examples/kandinsky-imagesr/main.go) below.
+`kandinsky-imagesr-2.0` and `kandinsky-imagesr-2.0-int8` both use the standard
+`sd.UpscaleKandinskyImage` workflow. The INT8 bundle uses a quantized 4B
+transformer with the same FLUX VAE. See the [ImageSR example](examples/kandinsky-imagesr/main.go).
 This is a diffusion upscaler, not a Real-ESRGAN-style model for
 `NewUpscalerContext` or `GenerateImage`.
 
+For the smaller `kandinsky-imagesr-2.0-flash` bundle, pass its `diffusion`
+and `vae` paths to `sd.UpscaleKandinskyFlashImage` using the same parameters
+as the ImageSR example. Flash uses one shared latent and restores colors
+from the input. Both workflows support 1× enhancement and creativity levels 0–8.
+
+For `wan2.1-t2v-1.3b`, set `DiffusionModelPath`, `T5XXLPath` and `VAEPath`
+from its manifest. In `VideoGenParams`, set `Sample.Method = sd.SampleEuler`,
+`Sample.Steps = 20`, `Sample.Guidance.TextCFG = 6` and `Sample.FlowShift = 3`.
+Use the bundled Wan2.1 VAE and leave `Sample.CustomSigmas` empty.
+
 `nucleus-image` and `fastwan2.2-ti2v-5b` pin complete Apache-2.0 component sets
 to immutable upstream revisions and use existing diffusion/encoder/VAE roles.
-They are opt-in outside `make download-models-all`; their weights were not
-available for local generation validation. Nucleus uses `DiffusionModelPath`,
+They are opt-in outside `make download-models-all`. Nucleus uses `DiffusionModelPath`,
 `LLMPath`, and `VAEPath`; upstream demonstrates 24 Euler steps and CFG 4.5.
 FastWan uses `DiffusionModelPath`, `T5XXLPath`, and `VAEPath`. In `VideoGenParams`,
 set `Sample.Method = SampleLCM`, `Sample.Steps = 3`,
@@ -223,7 +247,11 @@ reviewed but not curated because its official weights require Hugging Face
 access-term acceptance and custom licensing. No gated model was used for
 tests or benchmarks.
 
-The new Krea2 reference and identity templates require specific LoRAs and
+Comfy Tatami stays a custom DGL workflow. Its five material maps require
+five LoRAs, three VAEs and matching conditioning tensors that the catalog's
+single-file roles cannot represent.
+
+The Krea2 reference and identity templates require specific LoRAs and
 Qwen3-VL conditioning. Pika H3 Flex pairs each adapter with a matching
 MiniMax-H3 transformer and separate audio and video VAEs. Malina has no
 embedded workflows for those templates or bundle role for the audio VAE.
@@ -260,7 +288,7 @@ upstream archive manually.
 
 There are examples in the [examples/](./examples) directory. They load
 verified libraries and models from Malina's default locations under
-`~/.kronk`. Examples take no command-line arguments. Edit the local variables
+`~/.kronk`. All examples run without arguments. Edit the local variables
 in each example's `main` function to change paths, prompts or other settings;
 sampling parameters are assigned directly in the code. Install the libraries
 and the required bundle before running:
@@ -282,7 +310,21 @@ $ make example-system
 $ make example-hello
 ```
 
+[KLEIN](examples/klein/main.go) generates a 512×512 sailboat image in four
+Euler steps, then asks Klein to change the sail to yellow. The second call
+passes the first image in `RefImages` and reuses the same context. Compare
+`klein.png` with `klein-edit.png`.
+
+```shell
+$ make download-model-flux2-klein-4b
+$ make example-klein
+```
+
 [CONCURRENT](examples/concurrent/main.go) — compare serial generation with concurrent generation on independent native contexts. Contexts cannot be shared concurrently, and each independent context loads another copy of the model weights.
+
+The example sets `AttnType` to `sd.AttnAuto` and calls `sd.PreloadModels`
+on each idle context before warming up the sampler. Change `attention` to
+`sd.AttnOff` to compare the same workload without optimized attention.
 
 ```shell
 $ make example-concurrent
@@ -334,8 +376,8 @@ $ malina model pull realesrgan-x4-anime
 $ make example-upscale
 ```
 
-[KANDINSKY IMAGESR](examples/kandinsky-imagesr/main.go) — enlarge a PNG/JPEG
-2× or 4× with Kandinsky ImageSR 2.0. The workflow is embedded; no DGL editing
+[KANDINSKY IMAGESR](examples/kandinsky-imagesr/main.go) — enhance a PNG/JPEG
+at its original size or enlarge it 2× or 4×. The workflow is embedded; no DGL editing
 or external script is required.
 
 ```shell
@@ -343,15 +385,26 @@ $ malina model pull kandinsky-imagesr-2.0
 $ make example-kandinsky-imagesr
 ```
 
-The default example uses the included 512×512 sample and 2× scaling. Edit
-`inPath`, `outPath` and `scale` in its `main` function to use your own image
-or 4× scaling. To use the repository-local verified native install, set
+The default example uses the included 512×512 sample, 2× scaling and creativity
+level 4. To try the smaller bundles, pull each one and select it by name:
+
+```shell
+$ malina model pull kandinsky-imagesr-2.0-int8
+$ go run ./examples/kandinsky-imagesr -bundle kandinsky-imagesr-2.0-int8 -scale 1 -creativity 0
+$ malina model pull kandinsky-imagesr-2.0-flash
+$ go run ./examples/kandinsky-imagesr -bundle kandinsky-imagesr-2.0-flash -scale 2 -creativity 6
+```
+
+Edit `inPath` and `outPath` in `main` to change the input and output files.
+To use the repository-local verified native install, set
 `libDir := "./lib"` in the example instead of `download.DefaultLibrariesDir()`.
 
 In Go, start with `sd.KandinskyImageSRParamsInit()` (2×), set
 `DiffusionModelPath` and `VAEPath` from the bundle manifest's `diffusion` and
 `vae` roles, and call `sd.UpscaleKandinskyImage(ctx, image, params)`. Set
-`Scale` to 4 for 4× output; other scales are rejected. The context supplies
+`params.Scale = 1` for same-size enhancement or `params.Scale = 4` for 4×.
+Leave `Creativity` nil for level 4. Use `params.Creativity = new(0)` for the
+most faithful result or `new(8)` for the most creative. The context supplies
 execution settings and caches. Inputs are unchanged, and the result owns
 its RGB pixels and replayable `GenerationInfo`.
 
@@ -381,6 +434,16 @@ $ make example-adetailer
 ```shell
 $ malina model pull animatediff-sd1.5
 $ make example-animatediff
+```
+
+[WAN](examples/wan/main.go) generates a short video from a text prompt with
+Wan2.1 T2V 1.3B. It saves 33 frames at 432×256 to `wan.avi` using the frame
+rate returned by `sd.GenerateVideoWithInfo`. For a longer clip, increase
+`VideoFrames` in increments of four.
+
+```shell
+$ make download-model-wan2.1-t2v-1.3b
+$ make example-wan
 ```
 
 [SD-ENCODE](examples/sd-encode/main.go) — mux a directory of PNG / JPEG frames into a Motion-JPEG AVI. No model is loaded; this is the pure-Go encoder built on top of `pkg/sd`'s `SaveAVI` helper.

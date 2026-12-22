@@ -61,6 +61,15 @@ type Bundle struct {
 // The catalog covers image generation and editing, ControlNet, upscaling,
 // ADetailer, AnimateDiff and audio-conditioned video generation.
 func Catalog() []Bundle {
+	kleinVAE := BundleFile{Role: RoleVAE, Filename: "flux2-vae.safetensors", URL: "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/vae/flux2-vae.safetensors", Size: "336 MB"}
+	kleinLLM := BundleFile{Role: RoleLLM, Filename: "Qwen3-4B-Q4_K_M.gguf", URL: "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/22c9fc8a8c7700b76a1789366280a6a5a1ad1120/Qwen3-4B-Q4_K_M.gguf", Size: "2.5 GB"}
+	wanT5 := BundleFile{Role: RoleT5XXL, Filename: "umt5-xxl-encoder-Q4_K_M.gguf", URL: "https://huggingface.co/city96/umt5-xxl-encoder-gguf/resolve/b535255bee98c2b0a59ea7c0ae2dcd0c6657b3b7/umt5-xxl-encoder-Q4_K_M.gguf", Size: "3.7 GB"}
+	kandinskyVAE := BundleFile{
+		Role:     RoleVAE,
+		Filename: "kandinsky-imagesr-vae.safetensors",
+		URL:      "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/resolve/8c24b59ae1c5a1e7f7f211cbc184e2a3aa6ebd50/vae/diffusion_pytorch_model.safetensors",
+		Size:     "168 MB",
+	}
 	mageLLM := BundleFile{Role: RoleLLM, Filename: "Qwen3-VL-4B-Instruct-Q4_K_M.gguf", URL: "https://huggingface.co/unsloth/Qwen3-VL-4B-Instruct-GGUF/resolve/00c00da0690c4b14b5539b02c4ea5d7c9102b35e/Qwen3-VL-4B-Instruct-Q4_K_M.gguf", Size: "2.5 GB"}
 	mageVAE := BundleFile{Role: RoleVAE, Filename: "mage_flow_vae_bf16.safetensors", URL: "https://huggingface.co/Comfy-Org/Mage-Flow/resolve/6ff68fbf3c667325e961d551691b246791d5eec0/vae/mage_flow_vae_bf16.safetensors", Size: "345 MB"}
 
@@ -112,7 +121,7 @@ func Catalog() []Bundle {
 		},
 		{
 			Name:        "kandinsky-imagesr-2.0",
-			Description: "Kandinsky ImageSR 2.0 — diffusion-based 2x/4x super-resolution with UpscaleKandinskyImage and an embedded workflow. Transformer and FLUX VAE (~8.1 GB total).",
+			Description: "Kandinsky ImageSR 2.0 — 1x enhancement or 2x/4x super-resolution with UpscaleKandinskyImage. Transformer and FLUX VAE (~8.1 GB total).",
 			License:     "MIT",
 			Files: []BundleFile{
 				{
@@ -121,12 +130,30 @@ func Catalog() []Bundle {
 					URL:      "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/resolve/8c24b59ae1c5a1e7f7f211cbc184e2a3aa6ebd50/transformer/diffusion_pytorch_model.safetensors",
 					Size:     "7.93 GB",
 				},
+				kandinskyVAE,
+			},
+		},
+		{
+			Name:        "kandinsky-imagesr-2.0-int8",
+			Description: "Kandinsky ImageSR 2.0 4B INT8 — 1x enhancement or 2x/4x super-resolution with UpscaleKandinskyImage. Transformer and FLUX VAE (~4.17 GB total).",
+			License:     "MIT",
+			Files: []BundleFile{
+				{Role: RoleDiffusion, Filename: "Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors", URL: "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot/resolve/5e70a96166b13154cad9f773d1fc3d66a27f3946/Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors", Size: "4.0 GB"},
+				kandinskyVAE,
+			},
+		},
+		{
+			Name:        "kandinsky-imagesr-2.0-flash",
+			Description: "Kandinsky ImageSR 2.0 Flash — 1x enhancement or 2x/4x super-resolution with UpscaleKandinskyFlashImage. INT8 transformer and FLUX VAE (~2.25 GB total).",
+			License:     "MIT",
+			Files: []BundleFile{
 				{
-					Role:     RoleVAE,
-					Filename: "kandinsky-imagesr-vae.safetensors",
-					URL:      "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/resolve/8c24b59ae1c5a1e7f7f211cbc184e2a3aa6ebd50/vae/diffusion_pytorch_model.safetensors",
-					Size:     "168 MB",
+					Role:     RoleDiffusion,
+					Filename: "Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors",
+					URL:      "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot/resolve/b20680de1a5f756a0fa0c4f25683c656460263e2/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors",
+					Size:     "2.08 GB",
 				},
+				kandinskyVAE,
 			},
 		},
 		{
@@ -208,13 +235,23 @@ func Catalog() []Bundle {
 			},
 		},
 		{
+			Name:        "wan2.1-t2v-1.3b",
+			Description: "Wan2.1 1.3B text-to-video with Wan2.1 VAE and Q4_K_M UMT5 encoder. Three files (~6.75 GB total); start with 20 steps, CFG 6 and flow shift 3.",
+			License:     "Apache-2.0",
+			Files: []BundleFile{
+				{Role: RoleDiffusion, Filename: "wan2.1_t2v_1.3B_fp16.safetensors", URL: "https://huggingface.co/Comfy-Org/Wan-2.1/resolve/ddc3310a3aea914622253a6ef0f14b114ef62f3d/split_files/diffusion_models/wan2.1_t2v_1.3B_fp16.safetensors", Size: "2.84 GB"},
+				{Role: RoleVAE, Filename: "wan_2.1_vae.safetensors", URL: "https://huggingface.co/Comfy-Org/Wan-2.1/resolve/ddc3310a3aea914622253a6ef0f14b114ef62f3d/split_files/vae/wan_2.1_vae.safetensors", Size: "254 MB"},
+				wanT5,
+			},
+		},
+		{
 			Name:        "fastwan2.2-ti2v-5b",
 			Description: "FastWan2.2 TI2V 5B FullAttn with Wan2.2 VAE and Q4_K_M UMT5 encoder. Three files (~15.1 GB total); use the three-step preset.",
 			License:     "Apache-2.0",
 			Files: []BundleFile{
 				{Role: RoleDiffusion, Filename: "fastwan2.2-ti2v-5b.safetensors", URL: "https://huggingface.co/FastVideo/FastWan2.2-TI2V-5B-FullAttn-Diffusers/resolve/3e187042a324f6f5fb68fd22110a78725253de8f/transformer/diffusion_pytorch_model.safetensors", Size: "10.0 GB"},
 				{Role: RoleVAE, Filename: "wan2.2_vae.safetensors", URL: "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/vae/wan2.2_vae.safetensors", Size: "1.4 GB"},
-				{Role: RoleT5XXL, Filename: "umt5-xxl-encoder-Q4_K_M.gguf", URL: "https://huggingface.co/city96/umt5-xxl-encoder-gguf/resolve/b535255bee98c2b0a59ea7c0ae2dcd0c6657b3b7/umt5-xxl-encoder-Q4_K_M.gguf", Size: "3.7 GB"},
+				wanT5,
 			},
 		},
 		{
@@ -234,12 +271,7 @@ func Catalog() []Bundle {
 					URL:      "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_Repackaged/resolve/123acf1cc74bccbb9bfff8ac1ee72edc08c2341d/split_files/vae/wan_2.1_vae.safetensors",
 					Size:     "254 MB",
 				},
-				{
-					Role:     RoleT5XXL,
-					Filename: "umt5-xxl-encoder-Q4_K_M.gguf",
-					URL:      "https://huggingface.co/city96/umt5-xxl-encoder-gguf/resolve/b535255bee98c2b0a59ea7c0ae2dcd0c6657b3b7/umt5-xxl-encoder-Q4_K_M.gguf",
-					Size:     "3.7 GB",
-				},
+				wanT5,
 				{
 					Role:     RoleAudioEncoder,
 					Filename: "wav2vec2_large_english_fp16.safetensors",
@@ -448,6 +480,16 @@ func Catalog() []Bundle {
 			},
 		},
 		{
+			Name:        "flux2-klein-4b",
+			Description: "FLUX.2 [klein] 4B — distilled generation and reference-image editing with Qwen3-4B and FLUX.2 VAE. Three files (~5.3 GB total); use 4 steps and CFG 1.",
+			License:     "Apache-2.0",
+			Files: []BundleFile{
+				{Role: RoleDiffusion, Filename: "flux-2-klein-4b-Q4_0.gguf", URL: "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF/resolve/3b1f5a9dc3abb32238b053aeb3d823c30afdacbd/flux-2-klein-4b-Q4_0.gguf", Size: "2.5 GB"},
+				kleinVAE,
+				kleinLLM,
+			},
+		},
+		{
 			Name:        "flux2-klein-base-4b",
 			Description: "FLUX.2 [klein] Base 4B — undistilled generation and reference-image editing with Qwen3-4B text encoder and FLUX.2 VAE. Three files (~5.3 GB total); start with 20 steps and CFG 4.",
 			License:     "Apache-2.0",
@@ -458,18 +500,8 @@ func Catalog() []Bundle {
 					URL:      "https://huggingface.co/leejet/FLUX.2-klein-base-4B-GGUF/resolve/d12671125306ca6b5f6db1b33ed4c80c8511a53f/flux-2-klein-base-4b-Q4_0.gguf",
 					Size:     "2.5 GB",
 				},
-				{
-					Role:     RoleVAE,
-					Filename: "flux2-vae.safetensors",
-					URL:      "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/vae/flux2-vae.safetensors",
-					Size:     "336 MB",
-				},
-				{
-					Role:     RoleLLM,
-					Filename: "Qwen3-4B-Q4_K_M.gguf",
-					URL:      "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/22c9fc8a8c7700b76a1789366280a6a5a1ad1120/Qwen3-4B-Q4_K_M.gguf",
-					Size:     "2.5 GB",
-				},
+				kleinVAE,
+				kleinLLM,
 			},
 		},
 	}

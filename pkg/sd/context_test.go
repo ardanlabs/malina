@@ -2,74 +2,23 @@ package sd
 
 import (
 	"errors"
-	"runtime"
 	"strings"
 	"testing"
 )
 
-func TestMetalOverrides(t *testing.T) {
-	for _, tc := range []struct {
-		name       string
-		darwin     bool
-		params     ContextParams
-		backend    string
-		disableCFG bool
-	}{
-		{"Wan default", true, ContextParams{AudioEncoderPath: "encoder"}, "te=cpu", true},
-		{"other platforms", false, ContextParams{AudioEncoderPath: "encoder"}, "", false},
-		{"audio VAE only", true, ContextParams{AudioVAEPath: "vae"}, "", true},
-		{"CPU default", true, ContextParams{AudioEncoderPath: "encoder", Backend: "cpu"}, "", false},
-		{"Metal diffusion only", true, ContextParams{AudioEncoderPath: "encoder", Backend: "all=cpu,dit=MTL0"}, "", true},
-		{"CPU diffusion only", true, ContextParams{AudioEncoderPath: "encoder", Backend: "unet=cpu,vae=MTL0"}, "unet=cpu,vae=MTL0,te=cpu", false},
-		{"Metal default", true, ContextParams{AudioEncoderPath: "encoder", Backend: "MTL0,vae=cpu"}, "MTL0,vae=cpu,te=cpu", true},
-		{"explicit CPU", true, ContextParams{AudioEncoderPath: "encoder", Backend: "te=cpu"}, "", true},
-		{"explicit Metal", true, ContextParams{AudioEncoderPath: "encoder", Backend: "TE=MTL0"}, "", true},
-		{"alias", true, ContextParams{AudioEncoderPath: "encoder", Backend: "vae=cpu, Text_Encoder = metal"}, "", true},
-		{"options override", true, ContextParams{Backend: "te=cpu", Options: Options{"audio_encoder_path": "encoder", "backend": "vae=cpu"}}, "vae=cpu,te=cpu", true},
-		{"unset encoder", true, ContextParams{AudioEncoderPath: "encoder", Options: Options{"audio_encoder_path": nil}}, "", true},
-		{"unset backend", true, ContextParams{AudioEncoderPath: "encoder", Backend: "cpu", Options: Options{"backend": nil}}, "te=cpu", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			backend, disableCFG := metalOverrides(tc.params, tc.darwin)
-			if backend != tc.backend || disableCFG != tc.disableCFG {
-				t.Errorf("backend override, disable batched CFG: got %q, %t, want %q, %t", backend, disableCFG, tc.backend, tc.disableCFG)
-			}
-		})
-	}
-}
-
-func TestWanEncoderWarning(t *testing.T) {
+func TestPreloadModelsRejectsRunOnce(t *testing.T) {
 	testSetup(t)
 	p := ContextParamsInit()
-	p.AudioEncoderPath = "encoder"
-	var warnings int
-	SetLogCallback(func(level LogLevel, text string) {
-		if level == LogWarn && strings.Contains(text, "te=cpu") {
-			warnings++
-		}
-	})
-	defer SetLogCallback(nil)
+	p.Options = Options{"run_once": true}
 	ctx, err := NewContext(p)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer FreeContext(ctx)
-	want := 0
-	if runtime.GOOS == "darwin" {
-		want = 1
-	}
-	if warnings != want {
-		t.Fatalf("NewContext warnings: got %d, want %d", warnings, want)
-	}
-	for _, backend := range []string{"te=cpu", ""} {
-		warnings = 0
-		p.Backend = backend
-		if err := SetContextModelOptions(ctx, p); err != nil {
-			t.Fatal(err)
-		}
-		if backend == "te=cpu" && warnings != 0 || backend == "" && warnings != want {
-			t.Errorf("SetContextModelOptions backend %q: unexpected warning count %d", backend, warnings)
-		}
+	err = PreloadModels(ctx)
+	var native *NativeError
+	if !errors.As(err, &native) || native.Status != StatusInvalidArgument || !strings.Contains(native.Message, "run_once") {
+		t.Fatalf("PreloadModels: got %v, want native run_once rejection", err)
 	}
 }
 
@@ -84,6 +33,30 @@ func TestEmptyContextGenerationFails(t *testing.T) {
 	var native *NativeError
 	if !errors.As(err, &native) || native.Message == "" {
 		t.Fatalf("GenerateImage: got %v, want diagnostic NativeError", err)
+	}
+}
+
+func TestContextAttention(t *testing.T) {
+	testSetup(t)
+	p := ContextParamsInit()
+	for _, mode := range []AttnType{
+		AttnAuto, AttnFlash, AttnOff, AttnSage, AttnSage1, AttnSage2,
+		AttnSage2PlusPlus, AttnSage3, AttnInt8, AttnSol, AttnSpark,
+		"auto,diffusion=sage2,vae=off",
+	} {
+		p.AttnType = mode
+		ctx, err := NewContext(p)
+		if err != nil {
+			t.Fatalf("attention %q: %v", mode, err)
+		}
+		FreeContext(ctx)
+	}
+	p.AttnType = "vae=sage3"
+	ctx, err := NewContext(p)
+	defer FreeContext(ctx)
+	var native *NativeError
+	if !errors.As(err, &native) || !strings.Contains(native.Message, "attn_type") {
+		t.Fatalf("diffusion-only mode on VAE: got %v, want native attn_type error", err)
 	}
 }
 

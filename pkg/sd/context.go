@@ -2,12 +2,29 @@ package sd
 
 import (
 	"errors"
-	"runtime"
-	"strings"
 	"unsafe"
 
 	"github.com/ardanlabs/malina/pkg/utils"
 	"github.com/jupiterrider/ffi"
+)
+
+// AttnType selects a native attention implementation or a module assignment
+// such as "auto,diffusion=sage2,vae=off". The native library validates it.
+type AttnType string
+
+// Attention modes other than auto, flash and off apply only to diffusion.
+const (
+	AttnAuto          AttnType = "auto"
+	AttnFlash         AttnType = "flash"
+	AttnOff           AttnType = "off"
+	AttnSage          AttnType = "sage"
+	AttnSage1         AttnType = "sage1"
+	AttnSage2         AttnType = "sage2"
+	AttnSage2PlusPlus AttnType = "sage2++"
+	AttnSage3         AttnType = "sage3"
+	AttnInt8          AttnType = "int8"
+	AttnSol           AttnType = "sol"
+	AttnSpark         AttnType = "spark"
 )
 
 // ContextParams configures model loading. Start with ContextParamsInit.
@@ -28,7 +45,7 @@ type ContextParams struct {
 	EmbeddingsConnectorsPath    string
 	VAEPath                     string
 	AudioVAEPath                string
-	AudioEncoderPath            string // Wan S2V uses CPU text and audio encoding by default on Metal.
+	AudioEncoderPath            string
 	TAESDPath                   string
 	ControlNetPath              string
 	Embeddings                  []Embedding
@@ -63,18 +80,17 @@ type ContextParams struct {
 	Tokenizer                   string
 	SageAttn                    bool
 	ConditioningCacheSize       int32
-	// BatchedCFG is forced off for Metal until upstream's batched group
-	// normalization is correct. This also overrides Options["batched_cfg"].
-	BatchedCFG     bool
-	FlashAttnMode  string
-	ConvDirectMode string
-	Options        Options
+	BatchedCFG                  bool
+	AttnType                    AttnType // When set, overrides the legacy Flash and Sage flags.
+	FlashAttnMode               string
+	ConvDirectMode              string
+	Options                     Options
 }
 
 // cEmbedding mirrors the live sd_embedding_t descriptor.
 type cEmbedding struct{ Name, Path uintptr }
 
-var newSDCtxFunc, freeSDCtxFunc, setModelOptionsFunc ffi.Fun
+var newSDCtxFunc, freeSDCtxFunc, setModelOptionsFunc, preloadModelsFunc ffi.Fun
 
 func loadContextFuncs(lib ffi.Lib) error {
 	var err error
@@ -90,6 +106,7 @@ func loadContextFuncs(lib ffi.Lib) error {
 	if setModelOptionsFunc, err = lib.Prep("sd_ctx_set_model_options", &ffi.TypeSint32, &ffi.TypePointer, &ffi.TypePointer); err != nil {
 		return loadError("sd_ctx_set_model_options", err)
 	}
+	preloadModelsFunc = prepOptional(lib, "sd_ctx_preload_models", &ffi.TypeSint32, &ffi.TypePointer)
 	return nil
 }
 
@@ -99,7 +116,7 @@ func ContextParamsInit() ContextParams {
 	return ContextParams{NThreads: NumPhysicalCores(), Wtype: SDTypeCount, RngType: RngCuda, SamplerRngType: RngTypeCount, Prediction: PredictionCount, VaeFormat: SDVaeFormatAuto, AutoFit: true, ConditioningCacheSize: 4, BatchedCFG: true}
 }
 
-// NewContext retains model configuration; weights load on first generation.
+// NewContext retains model configuration; weights load on first generation or PreloadModels.
 // Model errors may surface during capability queries or generation.
 // Release the returned handle with FreeContext.
 func NewContext(params ContextParams) (Context, error) {
@@ -109,7 +126,7 @@ func NewContext(params ContextParams) (Context, error) {
 		return 0, err
 	}
 	defer o.free()
-	if err := o.contextFields(params); err != nil {
+	if err := o.fields(params, ContextParamsInit(), ""); err != nil {
 		return 0, err
 	}
 	var handle Context
@@ -120,75 +137,16 @@ func NewContext(params ContextParams) (Context, error) {
 	return handle, nil
 }
 
-func (o *nativeOptions) contextFields(params ContextParams) error {
-	if err := o.fields(params, ContextParamsInit(), ""); err != nil {
-		return err
+// PreloadModels loads an idle context's generation components without sampling.
+// EagerLoad and memory budgets control placement. The run_once option must be off.
+func PreloadModels(ctx Context) error {
+	if ctx == 0 {
+		return errors.New("PreloadModels: nil context")
 	}
-	backend, disableBatchedCFG := metalOverrides(params, runtime.GOOS == "darwin")
-	// https://github.com/leejet/stable-diffusion.cpp/issues/2149
-	if disableBatchedCFG {
-		if err := o.set("batched_cfg", false); err != nil {
-			return err
-		}
+	if preloadModelsFunc == (ffi.Fun{}) {
+		return unsupported("sd_ctx_preload_models")
 	}
-	if backend != "" {
-		if err := o.set("backend", backend); err != nil {
-			return err
-		}
-		dispatchLog(LogWarn, "Wan S2V: using CPU text and audio encoding (te=cpu) to avoid a Metal crash in Wav2Vec2 (stable-diffusion.cpp #2629)")
-	}
-	return nil
-}
-
-// metalOverrides returns only the backend assignment to replace, if any.
-func metalOverrides(params ContextParams, darwin bool) (string, bool) {
-	assignment, audioEncoder := params.Backend, params.AudioEncoderPath
-	if v, ok := params.Options["backend"]; ok {
-		assignment, _ = v.(string) // nil explicitly unsets the field.
-	}
-	if v, ok := params.Options["audio_encoder_path"]; ok {
-		audioEncoder, _ = v.(string)
-	}
-	var fallback, diffusion string
-	var explicitTE bool
-	for part := range strings.SplitSeq(strings.ToLower(assignment), ",") {
-		key, value, found := strings.Cut(part, "=")
-		if !found {
-			if name := strings.TrimSpace(part); name != "" {
-				fallback = name
-			}
-			continue
-		}
-		key = strings.ReplaceAll(strings.ReplaceAll(strings.TrimSpace(key), "-", ""), "_", "")
-		switch key {
-		case "all", "default", "*":
-			fallback = strings.TrimSpace(value)
-		case "diffusion", "model", "unet", "dit":
-			diffusion = strings.TrimSpace(value)
-		case "te", "clip", "text", "textencoder", "textencoders", "conditioner", "cond", "llm", "t5", "t5xxl":
-			explicitTE = true
-		}
-	}
-	if diffusion == "" {
-		diffusion = fallback
-	}
-	isMetal := func(device string) bool {
-		switch device {
-		case "", "auto", "default", "gpu":
-			return darwin
-		default:
-			return strings.HasPrefix(device, "metal") || strings.HasPrefix(device, "mtl")
-		}
-	}
-	// Only Wan S2V uses audio_encoder_path. Its Wav2Vec2 loader follows TE,
-	// not the audio backend: https://github.com/leejet/stable-diffusion.cpp/issues/2629
-	if !darwin || audioEncoder == "" || explicitTE || !isMetal(fallback) {
-		return "", isMetal(diffusion)
-	}
-	if assignment != "" {
-		assignment += ","
-	}
-	return assignment + "te=cpu", isMetal(diffusion)
+	return statusCall(preloadModelsFunc, unsafe.Pointer(&ctx))
 }
 
 // SetContextModelOptions replaces an idle context's complete model configuration,
@@ -203,7 +161,7 @@ func SetContextModelOptions(ctx Context, params ContextParams) error {
 		return err
 	}
 	defer o.free()
-	if err := o.contextFields(params); err != nil {
+	if err := o.fields(params, ContextParamsInit(), ""); err != nil {
 		return err
 	}
 	return statusCall(setModelOptionsFunc, unsafe.Pointer(&ctx), unsafe.Pointer(&o.ptr))

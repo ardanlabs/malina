@@ -51,10 +51,11 @@ func TestBundleNames(t *testing.T) {
 	got := BundleNames()
 	want := []string{
 		"adetailer-face-yolov8n", "animatediff-sd1.5", "controlnet-canny-sd1.5", "controlnet-union-sdxl",
-		"fastwan2.2-ti2v-5b", "flux2-klein-base-4b",
-		"kandinsky-imagesr-2.0", "llada-image-turbo", "mage-flow-edit-turbo", "mage-flow-turbo",
+		"fastwan2.2-ti2v-5b", "flux2-klein-4b", "flux2-klein-base-4b",
+		"kandinsky-imagesr-2.0", "kandinsky-imagesr-2.0-flash", "kandinsky-imagesr-2.0-int8",
+		"llada-image-turbo", "mage-flow-edit-turbo", "mage-flow-turbo",
 		"minit2i-b-16", "moss-image-edit-hq", "moss-image-sft", "nucleus-image",
-		"realesrgan-x4-anime", "sd-1.5", "sdxl-base-1.0", "wan2.2-s2v-14b", "z-image-turbo", "z-image-turbo-controlnet-union",
+		"realesrgan-x4-anime", "sd-1.5", "sdxl-base-1.0", "wan2.1-t2v-1.3b", "wan2.2-s2v-14b", "z-image-turbo", "z-image-turbo-controlnet-union",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("BundleNames: got %v, want %v", got, want)
@@ -118,6 +119,15 @@ func TestBundleShapes(t *testing.T) {
 			},
 		},
 		{
+			name:    "wan2.1-t2v-1.3b",
+			license: "Apache-2.0",
+			files: []wantFile{
+				{RoleDiffusion, "wan2.1_t2v_1.3B_fp16.safetensors"},
+				{RoleVAE, "wan_2.1_vae.safetensors"},
+				{RoleT5XXL, "umt5-xxl-encoder-Q4_K_M.gguf"},
+			},
+		},
+		{
 			name:    "fastwan2.2-ti2v-5b",
 			license: "Apache-2.0",
 			files: []wantFile{
@@ -153,6 +163,22 @@ func TestBundleShapes(t *testing.T) {
 			license: "MIT",
 			files: []wantFile{
 				{RoleDiffusion, "kandinsky-imagesr-transformer.safetensors"},
+				{RoleVAE, "kandinsky-imagesr-vae.safetensors"},
+			},
+		},
+		{
+			name:    "kandinsky-imagesr-2.0-int8",
+			license: "MIT",
+			files: []wantFile{
+				{RoleDiffusion, "Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors"},
+				{RoleVAE, "kandinsky-imagesr-vae.safetensors"},
+			},
+		},
+		{
+			name:    "kandinsky-imagesr-2.0-flash",
+			license: "MIT",
+			files: []wantFile{
+				{RoleDiffusion, "Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors"},
 				{RoleVAE, "kandinsky-imagesr-vae.safetensors"},
 			},
 		},
@@ -245,6 +271,15 @@ func TestBundleShapes(t *testing.T) {
 				{RoleLLM, "Qwen3-4B-Instruct-2507-Q4_K_M.gguf"},
 				{RoleVAE, "ae.safetensors"},
 				{RoleControlNet, "Z-Image-Turbo-Fun-Controlnet-Union-2.1-2601-8steps.safetensors"},
+			},
+		},
+		{
+			name:    "flux2-klein-4b",
+			license: "Apache-2.0",
+			files: []wantFile{
+				{RoleDiffusion, "flux-2-klein-4b-Q4_0.gguf"},
+				{RoleVAE, "flux2-vae.safetensors"},
+				{RoleLLM, "Qwen3-4B-Q4_K_M.gguf"},
 			},
 		},
 		{

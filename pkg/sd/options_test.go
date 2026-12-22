@@ -107,7 +107,11 @@ func changeOptionFields(v reflect.Value) {
 		case reflect.Bool:
 			f.SetBool(!f.Bool())
 		case reflect.String:
-			f.SetString("test")
+			if f.Type() == reflect.TypeFor[AttnType]() {
+				f.SetString("flash")
+			} else {
+				f.SetString("test")
+			}
 		case reflect.Int32, reflect.Int64:
 			if _, ok, _ := enumOption(f.Interface()); ok {
 				if f.Int() == 0 {
