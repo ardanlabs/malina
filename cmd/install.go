@@ -85,6 +85,9 @@ func runInstall(c *cli.Context) error {
 
 	if download.AlreadyInstalled(libPath) {
 		report, verifyErr := download.VerifyInstall(c.Context, libPath, version)
+		if verifyErr == nil && (c.IsSet("os") || c.IsSet("processor")) {
+			verifyErr = checkRequestedPlatform(c, libPath)
+		}
 		if verifyErr == nil && report.OK() {
 			fmt.Println("stable-diffusion.cpp", version, "already installed and verified at", libPath)
 			return nil
@@ -109,6 +112,23 @@ func runInstall(c *cli.Context) error {
 
 	if !quiet {
 		fmt.Println("done.")
+	}
+	return nil
+}
+
+// checkRequestedPlatform reports whether the installed libraries are the ones
+// asked for with -os and -p. A flag that was not passed is not compared, so a
+// plain `malina install` keeps accepting any verified backend.
+func checkRequestedPlatform(c *cli.Context, libPath string) error {
+	installed, err := download.ReadInstallRecord(libPath)
+	if err != nil {
+		return err
+	}
+	if osInstall := c.String("os"); c.IsSet("os") && osInstall != installed.OS {
+		return fmt.Errorf("%w: installed os %s, requested %s", download.ErrRecordMismatch, installed.OS, osInstall)
+	}
+	if processor := c.String("processor"); processor != "" && processor != installed.Processor {
+		return fmt.Errorf("%w: installed processor %s, requested %s", download.ErrRecordMismatch, installed.Processor, processor)
 	}
 	return nil
 }

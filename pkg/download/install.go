@@ -282,6 +282,10 @@ func GetWithContext(ctx context.Context, architecture, osName, processor, versio
 	if err := verifyExpectedFiles(ctx, dest, record); err != nil {
 		return err
 	}
+	// Keep the previous record available for a retry until cleanup succeeds.
+	if err := removeStaleLibraries(dest, record); err != nil {
+		return fmt.Errorf("remove libraries of the previous backend: %w", err)
+	}
 	if err := writeInstallRecord(dest, record); err != nil {
 		return err
 	}
@@ -512,6 +516,19 @@ func extractSharedLibs(zipPath, dest string, osVal OS) (map[string]string, map[s
 		target := filepath.Join(dest, base)
 		mode := f.Mode()
 
+		// A SONAME link in one backend can be a regular file in another.
+		// Replace the entry itself instead of writing through an old link.
+		if info, err := os.Lstat(target); err == nil {
+			if !info.Mode().IsRegular() && info.Mode()&os.ModeSymlink == 0 {
+				return nil, nil, fmt.Errorf("cannot replace non-library path %s", target)
+			}
+			if err := os.Remove(target); err != nil {
+				return nil, nil, err
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return nil, nil, err
+		}
+
 		// SONAME symlinks (e.g. libstable-diffusion.so -> libstable-diffusion.so.1)
 		// must be preserved or dlopen will fail at runtime.
 		if mode&os.ModeSymlink != 0 {
@@ -574,7 +591,7 @@ func writeZipRegular(f *zip.File, target string) error {
 	if mode == 0 {
 		mode = 0o644
 	}
-	out, err := os.OpenFile(target, os.O_CREATE|os.O_RDWR|os.O_TRUNC, mode)
+	out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_EXCL, mode)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", target, err)
 	}
@@ -595,7 +612,6 @@ func writeZipSymlink(f *zip.File, target string) error {
 	if err != nil {
 		return fmt.Errorf("read symlink target %s: %w", f.Name, err)
 	}
-	_ = os.Remove(target)
 	if err := os.Symlink(strings.TrimSpace(string(linkData)), target); err != nil {
 		return fmt.Errorf("symlink %s: %w", target, err)
 	}
