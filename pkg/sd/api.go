@@ -155,8 +155,12 @@ func PredictionName(value Prediction) (string, error) {
 	return enumName(int32(value), predictionNames, true)
 }
 
-// ParsePrediction converts a stable-diffusion.cpp prediction name.
+// ParsePrediction converts a stable-diffusion.cpp prediction name. The former
+// name sd3_flow is accepted as an alias of flow.
 func ParsePrediction(value string) (Prediction, error) {
+	if value == "sd3_flow" {
+		value = "flow"
+	}
 	result, err := parseEnum(value, predictionNames)
 	return Prediction(result), err
 }
