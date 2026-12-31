@@ -8,7 +8,7 @@ import (
 const rngNames = "std_default,cuda,cpu"
 const sampleNames = "euler,euler_a,heun,dpm2,dpm++2s_a,dpm++2m,dpm++2mv2,ipndm,ipndm_v,lcm,ddim_trailing,tcd,res_multistep,res_2s,er_sde,euler_cfg_pp,euler_a_cfg_pp,euler_ge,dpm++2m_sde,dpm++2m_sde_bt,lms"
 const schedulerNames = "discrete,karras,exponential,ays,gits,sgm_uniform,simple,smoothstep,kl_optimal,lcm,bong_tangent,ltx2,logit_normal,flux2,flux,beta,llada_image"
-const predictionNames = "eps,v,edm_v,sd3_flow,flux_flow,sefi_flow,minit2i_flow,sensenova_u1_flow,flux3_flow,h3_av_flow,ming_image_flow"
+const predictionNames = "eps,v,edm_v,flow,flux_flow,sefi_flow,minit2i_flow,sensenova_u1_flow,flux3_flow,h3_av_flow,ming_image_flow"
 const previewNames = "none,proj,tae,vae"
 const loraNames = "auto,merge,forward"
 const hiresNames = "none,latent,latent_nearest,latent_nearest_exact,latent_antialiased,latent_bicubic,latent_bicubic_antialiased,lanczos,nearest,model"

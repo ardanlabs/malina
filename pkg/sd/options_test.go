@@ -61,6 +61,12 @@ func TestEnumAdapters(t *testing.T) {
 			t.Errorf("LoRA alias %q: got %v, %v, want %v", tc.name, got, err, tc.want)
 		}
 	}
+	for _, name := range []string{"flow", "sd3_flow"} {
+		got, err := ParsePrediction(name)
+		if err != nil || got != PredictionFlow {
+			t.Errorf("prediction %q: got %v, %v, want %v", name, got, err, PredictionFlow)
+		}
+	}
 }
 
 func TestOptionFieldKeysAgainstNative(t *testing.T) {
@@ -84,6 +90,49 @@ func TestOptionFieldKeysAgainstNative(t *testing.T) {
 			defer o.free()
 			if err := o.fields(value.Interface(), tc.defaults, ""); err != nil {
 				t.Fatal(err)
+			}
+		})
+	}
+}
+
+// Every value of an enum must have a name the pinned library accepts.
+// TestOptionFieldKeysAgainstNative only sends one value per field.
+func TestEnumNamesAgainstNative(t *testing.T) {
+	testSetup(t)
+	for _, tc := range []struct {
+		purpose string
+		key     string
+		first   int32
+		last    int32
+		value   func(int32) any
+	}{
+		{"ctx", "wtype", 0, int32(SDTypeCount), func(v int32) any { return SDType(v) }},
+		{"ctx", "rng_type", 0, int32(RngTypeCount), func(v int32) any { return RngType(v) }},
+		{"ctx", "sampler_rng_type", 0, int32(RngTypeCount), func(v int32) any { return RngType(v) }},
+		{"ctx", "prediction", 0, int32(PredictionCount), func(v int32) any { return Prediction(v) }},
+		{"ctx", "lora_apply_mode", 0, int32(LoraApplyModeCount) - 1, func(v int32) any { return LoraApplyMode(v) }},
+		{"ctx", "vae_format", int32(SDVaeFormatAuto), int32(SDVaeFormatCount) - 1, func(v int32) any { return SDVaeFormat(v) }},
+		{"img_gen", "sample.method", 0, int32(SampleMethodCount), func(v int32) any { return SampleMethod(v) }},
+		{"img_gen", "sample.scheduler", 0, int32(SchedulerCount), func(v int32) any { return Scheduler(v) }},
+		{"img_gen", "control_type", 0, int32(ControlTypeCount) - 1, func(v int32) any { return ControlType(v) }},
+		{"img_gen", "cache.mode", 0, int32(CacheSpectrum), func(v int32) any { return CacheMode(v) }},
+		{"img_gen", "hires.upscaler", 0, int32(HiresUpscalerCount) - 1, func(v int32) any { return HiresUpscaler(v) }},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			o, err := newOptions(tc.purpose)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer o.free()
+			for i := tc.first; i <= tc.last; i++ {
+				name, _, err := enumOption(tc.value(i))
+				if err != nil {
+					t.Errorf("value %d: %v", i, err)
+					continue
+				}
+				if err := o.set(tc.key, name); err != nil {
+					t.Errorf("value %d (%q): %v", i, name, err)
+				}
 			}
 		})
 	}
