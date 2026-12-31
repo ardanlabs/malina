@@ -40,7 +40,7 @@ var (
 // Bumping this value is a deliberate, reviewable change that should be paired
 // with regenerating that manifest and re-running the FFI and model tests in
 // pkg/sd.
-const DefaultSDVersion = "master-1288-addada6@sha256:4b770134c949541f7347c6ac8564c67281ef66fb7f5f62cedc930e782e5db4a0"
+const DefaultSDVersion = "master-1352-400a530@sha256:ee24b751bcbb668b8b58050801a632a29bed23a40e8568b7aa20aa941f0d2ccf"
 
 // SDRepo is the upstream GitHub repo we fetch prebuilt libraries from.
 const SDRepo = "leejet/stable-diffusion.cpp"
@@ -200,7 +200,7 @@ func LibraryName(operatingSystem string) string {
 //	architecture: "amd64" or "arm64"
 //	osName:       "linux", "darwin", or "windows"
 //	processor:    "cpu", "cuda", "metal", "vulkan", or "rocm"
-//	version:      a leejet release tag (e.g. "master-1288-addada6")
+//	version:      a leejet release tag (e.g. "master-1352-400a530")
 //	dest:         destination directory for the extracted libraries
 func Get(architecture, osName, processor, version, dest string) error {
 	return GetWithProgress(architecture, osName, processor, version, dest, ProgressTracker)
@@ -312,10 +312,6 @@ type releaseAsset struct {
 // version (e.g. ubuntu 24.04, macOS 15.7.7), so custom versions must be
 // discovered through release metadata.
 func resolveAssets(ctx context.Context, arch Arch, osVal OS, prcssr Processor, version string) ([]releaseAsset, []byte, error) {
-	if osVal.Equal(Linux) && prcssr.Equal(CUDA) {
-		return nil, nil, fmt.Errorf("%w: leejet/stable-diffusion.cpp publishes no linux/cuda artifact; use -p vulkan or -p rocm, or build stable-diffusion.cpp yourself", ErrUnsupportedPlatform)
-	}
-
 	pattern, err := assetPattern(arch, osVal, prcssr)
 	if err != nil {
 		return nil, nil, err
@@ -433,12 +429,14 @@ func assetPattern(arch Arch, osVal OS, prcssr Processor) (*regexp.Regexp, error)
 		switch prcssr {
 		case CPU:
 			return regexp.MustCompile(`^sd-.*-bin-Linux-Ubuntu-.*-x86_64\.zip$`), nil
+		case CUDA:
+			return regexp.MustCompile(`^sd-.*-bin-Linux-Ubuntu-.*-x86_64-cuda12\.zip$`), nil
 		case Vulkan:
 			return regexp.MustCompile(`^sd-.*-bin-Linux-Ubuntu-.*-x86_64-vulkan\.zip$`), nil
 		case ROCm:
 			return regexp.MustCompile(`^sd-.*-bin-Linux-Ubuntu-.*-x86_64-rocm-.*\.zip$`), nil
 		default:
-			return nil, fmt.Errorf("%w: leejet linux releases support cpu/vulkan/rocm (no cuda)", ErrUnknownProcessor)
+			return nil, fmt.Errorf("%w: linux supports cpu/cuda/vulkan/rocm", ErrUnknownProcessor)
 		}
 	}
 	return nil, ErrUnknownOS

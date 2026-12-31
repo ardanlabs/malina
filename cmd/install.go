@@ -29,7 +29,7 @@ var InstallCmd = &cli.Command{
 		&cli.StringFlag{
 			Name:    "processor",
 			Aliases: []string{"p"},
-			Usage:   "backend to use (cpu, cuda, metal, vulkan, rocm)",
+			Usage:   "backend to use (cpu, cuda, metal, vulkan, rocm); Linux defaults to cpu, use -p cuda for CUDA 12",
 			Value:   "",
 		},
 		&cli.StringFlag{
@@ -138,9 +138,7 @@ func checkRequestedPlatform(c *cli.Context, libPath string) error {
 // selected on Windows when nvidia-smi is on PATH; Vulkan and ROCm are
 // never picked automatically (users opt in with `-p vulkan|rocm`).
 //
-// On Linux, CUDA is intentionally NOT auto-selected because upstream
-// ships no Linux/CUDA asset; users on a CUDA box should pass `-p vulkan`
-// (or `-p rocm` for AMD).
+// Linux keeps CPU as the default. Pass -p cuda to select CUDA 12.
 func defaultProcessor(osInstall string, quiet bool) string {
 	switch osInstall {
 	case "darwin":

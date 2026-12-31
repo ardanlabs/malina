@@ -56,7 +56,11 @@ func resultImages(result uintptr) ([]SDImage, error) {
 	var count ffi.Arg
 	resultCountFunc.Call(&count, unsafe.Pointer(&result))
 	if count == 0 {
-		return nil, fmt.Errorf("reading native result: empty result: %s", nativeDiagnostic())
+		if msg := nativeDiagnostic(); msg != "" {
+			return nil, fmt.Errorf("reading native result: %s", msg)
+		}
+		// A successful dry run owns a result but contains no media.
+		return nil, nil
 	}
 	images := make([]SDImage, int(count))
 	for i := range images {

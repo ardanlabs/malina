@@ -31,6 +31,9 @@ const (
 // Fields equal to its defaults are left unset in native options, allowing model
 // recipes to choose defaults. Options explicitly overrides fields, including
 // default-looking values; a nil option value requests native unset.
+// At creation, Options["dry_run"] = true logs memory estimates instead of
+// producing media. Options["segmented_compute"] accepts "auto", "on" or
+// "off" and takes precedence over DisableSegmentedCompute.
 type ContextParams struct {
 	ModelPath                   string
 	ClipLPath                   string

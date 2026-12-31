@@ -116,6 +116,33 @@ func TestGenerateImageSD15Smoke(t *testing.T) {
 		requireMetalExecution(t, new(true), "unet")
 		assertGenerateSmoke(t, cparams, params)
 	})
+	t.Run("dry run", func(t *testing.T) {
+		c := cparams
+		c.Options = Options{"dry_run": true, "segmented_compute": "on"}
+		ctx, err := NewContext(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer FreeContext(ctx)
+
+		var estimated atomic.Bool
+		SetLogCallback(func(_ LogLevel, text string) {
+			if strings.Contains(text, "dry run plan:") {
+				estimated.Store(true)
+			}
+		})
+		defer SetLogCallback(nil)
+		p := params
+		p.Prompt, p.BatchCount = "a cat", 2
+		images, err := GenerateImages(ctx, p)
+		if err != nil || len(images) != 0 {
+			t.Fatalf("dry run: got %d images, %v, want no images and no error", len(images), err)
+		}
+		img, err := GenerateImage(ctx, p)
+		if err != nil || len(img.Data) != 0 || img.GenerationInfo != "" || !estimated.Load() {
+			t.Fatalf("dry run: got %d bytes, estimate logged %t, error %v", len(img.Data), estimated.Load(), err)
+		}
+	})
 	if runtime.GOOS == "darwin" {
 		t.Run("unbatched", func(t *testing.T) {
 			requireMetalExecution(t, new(false), "unet")

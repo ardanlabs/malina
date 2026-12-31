@@ -1,6 +1,76 @@
 # Benchmarks
 
-Performance numbers for `pkg/sd` against the locally available model bundles.
+## Malina 1.3.1 results (December 31, 2026)
+
+`pkg/sd` ran on an Apple M5 Max with 128 GiB RAM, macOS 27.3.1
+(darwin/arm64), Go 1.27.5 and Metal. The tests and benchmarks used
+automatic operator selection, native batched CFG and Metal text and audio
+encoding. All 24 bundles passed the uncached tests and all 18 benchmarks
+completed without skips. [Compare both previous runs](#malina-130--131-comparison).
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `master-1352-400a530` manifest | `ee24b751bcbb668b8b58050801a632a29bed23a40e8568b7aa20aa941f0d2ccf` |
+| `sd-master-400a530-bin-Darwin-macOS-26.7.3-arm64.zip` (GitHub asset 953403875, 49,982,121 bytes) | `102e391f5a3cebfba1c31aa78d00bf3f26a6f5fcb013e5100797234af396a904` |
+| `./lib/libstable-diffusion.dylib` | `15793b4214d3a717b4f0f2073972a4e7c0875955a1198a9490b8f410bbfeda11` |
+
+Run from the release checkout. All fixtures were already present under
+`~/.kronk/malina-models`; use `make download-models-all` first if needed.
+
+```sh
+make download-stable-diffusion.cpp MALINA_LIB="$PWD/lib"
+make test-all MALINA_LIB="$PWD/lib"
+make bench-all MALINA_LIB="$PWD/lib" BENCHTIME=1x
+```
+
+### Historical image workloads
+
+`make bench-all` first runs the three `make bench` targets. Each workload
+uses one untimed warm-up and `b.N=1`. Bytes and allocations measure only
+Go memory. Img2img uses 20 configured steps at strength 0.75, or 16 actual
+denoising steps.
+
+| Benchmark | Bundle | Output | Steps | ns/op | s/img | B/op | allocs/op |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| BenchmarkGenerateImageSD15 | sd-1.5 | 512×512 | 20 | 3,183,838,750 | 3.184 | 805,320 | 296 |
+| BenchmarkGenerateImageSDXL | sdxl-base-1.0 | 512×512 | 20 | 3,653,700,208 | 3.654 | 805,784 | 297 |
+| BenchmarkGenerateImageImg2ImgSD15 | sd-1.5 | 512×512 | 16 | 2,935,631,875 | 2.936 | 806,072 | 317 |
+
+### Extended images
+
+`BenchmarkCatalogGeneration` uses the [catalog recipes](pkg/sd/catalog_test.go).
+Both ImageSR variants upscale a 137×93 gradient 2×. Mage-Flow Edit uses a
+384×256 reference. Both Klein variants generate from text.
+
+| Bundle | Output | Steps | ns/op | s/img | B/op | allocs/op |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| kandinsky-imagesr-2.0-int8 | 274×186 | 1 | 4,944,358,042 | 4.944 | 350,776 | 234 |
+| kandinsky-imagesr-2.0-flash | 274×186 | 1 | 976,356,167 | 0.9764 | 338,240 | 262 |
+| mage-flow-turbo | 512×512 | 4 | 509,134,000 | 0.5091 | 802,632 | 238 |
+| mage-flow-edit-turbo | 512×512 | 4 | 1,314,241,917 | 1.314 | 805,584 | 295 |
+| minit2i-b-16 | 512×512 | 100 | 4,820,890,000 | 4.821 | 838,344 | 989 |
+| nucleus-image | 512×512 | 24 | 58,380,441,375 | 58.38 | 814,624 | 440 |
+| llada-image-turbo | 512×512 | 4 | 2,537,085,875 | 2.537 | 802,896 | 249 |
+| z-image-turbo | 512×512 | 8 | 3,799,297,000 | 3.799 | 802,984 | 254 |
+| moss-image-sft | 512×512 | 20 | 15,749,809,375 | 15.75 | 810,536 | 399 |
+| z-image-turbo-controlnet-union | 512×512 | 8 | 6,563,548,000 | 6.564 | 807,616 | 317 |
+| flux2-klein-4b | 512×512 | 4 | 1,686,875,166 | 1.687 | 802,632 | 253 |
+| flux2-klein-base-4b | 512×512 | 20 | 12,657,149,167 | 12.66 | 809,728 | 402 |
+
+### Extended video
+
+Each operation returns nine 192×128 frames at 16 fps. Wan 2.1 and FastWan
+use the same text prompt. Wan S2V uses a portrait and driving audio and
+returns 16 fps despite a 24 fps request.
+
+| Bundle | Steps | ns/op | s/video | B/op | allocs/op |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| wan2.1-t2v-1.3b | 20 | 9,678,606,250 | 9.679 | 735,336 | 693 |
+| fastwan2.2-ti2v-5b | 3 | 16,740,764,791 | 16.74 | 727,712 | 537 |
+| wan2.2-s2v-14b | 2 | 10,261,092,083 | 10.26 | 786,448 | 678 |
+
+## Malina 1.2.9 results (December 22, 2026)
+
 Recorded on an Apple M5 Max with
 128 GiB RAM (macOS 27.0.1, darwin/arm64) using the Metal backend from upstream
 stable-diffusion.cpp `master-1288-addada6` artifact
@@ -21,8 +91,6 @@ make download-models-all             # populates ~/.kronk/malina-models
 make test-all MALINA_LIB="$PWD/lib"
 make bench-all MALINA_LIB="$PWD/lib" BENCHTIME=1x
 ```
-
-## Malina 1.2.9 results (December 22, 2026)
 
 All 24 bundles passed the uncached test run. All 18 benchmarks completed
 with one untimed warm-up and `b.N=1`. The first run covered 21 bundles and
@@ -483,3 +551,57 @@ The extended workloads have no matching measurements at `v1.2.8`.
 | SD 1.5 text-to-image, rerun | 4.155365625 | 3.404889542 | −0.750476083 | −18.06% | 808,120 → 804,784 | −3,336 | 360 → 284 | −76 |
 | SDXL text-to-image, rerun | 5.777014167 | 4.327535209 | −1.449478958 | −25.09% | 808,600 → 805,264 | −3,336 | 361 → 285 | −76 |
 | SD 1.5 img2img, rerun | 3.717667750 | 3.136594459 | −0.581073291 | −15.63% | 807,992 → 805,200 | −2,792 | 366 → 304 | −62 |
+
+## Malina 1.3.0 → 1.3.1 comparison
+
+The baseline is `git show v1.3.0:BENCHMARKS.md`. That tag contains Malina
+**1.2.9** measurements from December 22, 2026 on `master-1288-addada6`,
+not a separate 1.3.0 run. The first run covered 15 workloads and the full
+rerun covered 18. Each row compares one of those observations with the
+single Malina 1.3.1 measurement from December 31 on `master-1352-400a530`.
+
+Both used the same 128 GiB M5 Max, Go 1.27.5, Metal defaults, checkpoints,
+shapes, step counts and one untimed warm-up followed by `b.N=1`. macOS
+changed from 27.0.1 to 27.3.1. Against the full run, 13 workloads took less
+time and five took more. All 18 used more Go allocations. These observations
+do not isolate the effect of the library or establish a performance trend.
+
+Time change is (current ns/op ÷ previous ns/op − 1) × 100 before rounding.
+Negative means faster and positive means slower. All deltas are current
+minus previous. Times are seconds per image or per complete video.
+
+| Workload | Baseline run | Previous s | Current s | Δ seconds | Time change | Δ B/op | Δ allocs/op |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| sd-1.5 | first | 3.653945667 | 3.183838750 | -0.470106917 | -12.87% | +536 | +12 |
+| sd-1.5 | full | 3.404889542 | 3.183838750 | -0.221050792 | -6.49% | +536 | +12 |
+| sdxl-base-1.0 | first | 4.541264375 | 3.653700208 | -0.887564167 | -19.54% | +504 | +12 |
+| sdxl-base-1.0 | full | 4.327535209 | 3.653700208 | -0.673835001 | -15.57% | +520 | +12 |
+| sd-1.5 img2img | first | 3.100208250 | 2.935631875 | -0.164576375 | -5.31% | +520 | +12 |
+| sd-1.5 img2img | full | 3.136594459 | 2.935631875 | -0.200962584 | -6.41% | +872 | +13 |
+| kandinsky-imagesr-2.0-int8 | full | 5.082968625 | 4.944358042 | -0.138610583 | -2.73% | +368 | +8 |
+| kandinsky-imagesr-2.0-flash | first | 1.001769583 | 0.976356167 | -0.025413416 | -2.54% | +352 | +8 |
+| kandinsky-imagesr-2.0-flash | full | 1.014066458 | 0.976356167 | -0.037710291 | -3.72% | +544 | +9 |
+| mage-flow-turbo | first | 0.559937833 | 0.509134000 | -0.050803833 | -9.07% | +888 | +13 |
+| mage-flow-turbo | full | 0.526016875 | 0.509134000 | -0.016882875 | -3.21% | +536 | +12 |
+| mage-flow-edit-turbo | first | 1.342173625 | 1.314241917 | -0.027931708 | -2.08% | +888 | +13 |
+| mage-flow-edit-turbo | full | 1.350280541 | 1.314241917 | -0.036038624 | -2.67% | +888 | +13 |
+| minit2i-b-16 | first | 4.933611167 | 4.820890000 | -0.112721167 | -2.28% | +536 | +12 |
+| minit2i-b-16 | full | 4.990190625 | 4.820890000 | -0.169300625 | -3.39% | +168 | +11 |
+| nucleus-image | first | 68.077505542 | 58.380441375 | -9.697064167 | -14.24% | +520 | +11 |
+| nucleus-image | full | 64.226396500 | 58.380441375 | -5.845955125 | -9.10% | +184 | +11 |
+| wan2.1-t2v-1.3b | full | 10.128237042 | 9.678606250 | -0.449630792 | -4.44% | +536 | +12 |
+| fastwan2.2-ti2v-5b | first | 16.810316917 | 16.740764791 | -0.069552126 | -0.41% | +200 | +11 |
+| fastwan2.2-ti2v-5b | full | 16.356587875 | 16.740764791 | +0.384176916 | +2.35% | +200 | +11 |
+| wan2.2-s2v-14b | first | 10.409243542 | 10.261092083 | -0.148151459 | -1.42% | +1,072 | +17 |
+| wan2.2-s2v-14b | full | 10.047948334 | 10.261092083 | +0.213143749 | +2.12% | +1,088 | +17 |
+| llada-image-turbo | first | 2.770661167 | 2.537085875 | -0.233575292 | -8.43% | +168 | +11 |
+| llada-image-turbo | full | 2.535860084 | 2.537085875 | +0.001225791 | +0.05% | +536 | +12 |
+| z-image-turbo | first | 4.161769083 | 3.799297000 | -0.362472083 | -8.71% | +520 | +12 |
+| z-image-turbo | full | 3.828552916 | 3.799297000 | -0.029255916 | -0.76% | +520 | +12 |
+| moss-image-sft | first | 16.215905500 | 15.749809375 | -0.466096125 | -2.87% | +888 | +13 |
+| moss-image-sft | full | 15.519180000 | 15.749809375 | +0.230629375 | +1.49% | +536 | +12 |
+| z-image-turbo-controlnet-union | first | 6.755957000 | 6.563548000 | -0.192409000 | -2.85% | +688 | +16 |
+| z-image-turbo-controlnet-union | full | 6.491860084 | 6.563548000 | +0.071687916 | +1.10% | +352 | +15 |
+| flux2-klein-4b | full | 1.688801834 | 1.686875166 | -0.001926668 | -0.11% | +520 | +12 |
+| flux2-klein-base-4b | first | 13.539302250 | 12.657149167 | -0.882153083 | -6.52% | +536 | +12 |
+| flux2-klein-base-4b | full | 12.660416667 | 12.657149167 | -0.003267500 | -0.03% | +184 | +11 |

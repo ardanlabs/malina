@@ -260,6 +260,7 @@ func TestTrustedManifestCoversSupportedMatrix(t *testing.T) {
 		{"windows vulkan", AMD64, Windows, Vulkan, 1},
 		{"windows rocm", AMD64, Windows, ROCm, 1},
 		{"linux cpu", AMD64, Linux, CPU, 1},
+		{"linux cuda", AMD64, Linux, CUDA, 1},
 		{"linux vulkan", AMD64, Linux, Vulkan, 1},
 		{"linux rocm", AMD64, Linux, ROCm, 1},
 	}
@@ -280,6 +281,14 @@ func TestTrustedManifestCoversSupportedMatrix(t *testing.T) {
 				wantFiles := []string{LibraryName(test.os.String())}
 				if asset.Name == "cudart-sd-bin-win-cu12-x64.zip" {
 					wantFiles = []string{"cudart64_12.dll", "cublas64_12.dll", "cublasLt64_12.dll"}
+				}
+				if test.os == Linux && test.processor == CUDA {
+					wantFiles = append(wantFiles, "libggml-cuda.so")
+					for _, name := range []string{"libcudart.so.12", "libcublas.so.12", "libcublasLt.so.12", "libgomp.so.1"} {
+						if len(entry.Files[entry.Links[name]]) != sha256.Size*2 {
+							t.Errorf("asset %q lacks a verified target for %q", asset.Name, name)
+						}
+					}
 				}
 				for _, name := range wantFiles {
 					if len(entry.Files[name]) != sha256.Size*2 {

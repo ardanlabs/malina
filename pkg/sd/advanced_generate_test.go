@@ -173,6 +173,17 @@ func TestUpscaleImage(t *testing.T) {
 	for i := range input.Data {
 		input.Data[i] = byte(i)
 	}
+	t.Run("dry run", func(t *testing.T) {
+		dry, err := NewUpscalerContextWithOptions(Options{"model_path": modelPath, "dry_run": true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer FreeUpscalerContext(dry)
+		images, err := UpscaleImage(dry, input)
+		if err != nil || len(images) != 0 {
+			t.Fatalf("dry run: got %d images, %v, want no images and no error", len(images), err)
+		}
+	})
 	images, err := Upscale(ctx, input, uint32(factor))
 	if err != nil {
 		t.Fatalf("Upscale: %v", err)
@@ -490,6 +501,19 @@ func TestGenerateVideoAnimateDiff(t *testing.T) {
 	params.Width, params.Height = 128, 64
 	params.Frames, params.Steps = 3, 2
 	params.FPS, params.Seed, params.CFGScale = 11, 73, 5.5
+	t.Run("dry run", func(t *testing.T) {
+		c := cparams
+		c.Options = Options{"dry_run": true}
+		dry, err := NewContext(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer FreeContext(dry)
+		video, err := GenerateAnimateDiff(dry, params)
+		if err != nil || len(video.Frames) != 0 || video.FPS != 0 {
+			t.Fatalf("dry run: got %d frames at %d fps, error %v", len(video.Frames), video.FPS, err)
+		}
+	})
 	video, err := GenerateAnimateDiff(ctx, params)
 	if err != nil {
 		t.Fatalf("GenerateAnimateDiff: %v", err)

@@ -92,18 +92,17 @@ func HiresParamsInit() HiresParams {
 
 // GenerateImage returns the first image in the generated batch. Use
 // GenerateImages to consume all outputs. Pixels and metadata are Go-owned.
+// A successful dry run returns the zero SDImage and no error.
 func GenerateImage(ctx Context, params ImgGenParams) (SDImage, error) {
 	images, err := GenerateImages(ctx, params)
-	if err != nil {
+	if err != nil || len(images) == 0 {
 		return SDImage{}, err
-	}
-	if len(images) == 0 {
-		return SDImage{}, errors.New("generate image: empty native result")
 	}
 	return images[0], nil
 }
 
 // GenerateImages returns every image and its native generation metadata.
+// A successful dry run returns no images and no error.
 func GenerateImages(ctx Context, params ImgGenParams) ([]SDImage, error) {
 	if ctx == 0 {
 		return nil, errors.New("GenerateImages: nil context")

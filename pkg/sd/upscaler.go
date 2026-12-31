@@ -46,6 +46,13 @@ func NewUpscalerContext(path string, direct bool, nThreads, tileSize int32, back
 	if paramsBackend != "" {
 		values["params_backend"] = paramsBackend
 	}
+	return NewUpscalerContextWithOptions(values)
+}
+
+// NewUpscalerContextWithOptions creates an RGB upscaler from native options.
+// Set "model_path" to the checkpoint and "dry_run" to true to log memory
+// estimates instead of returning images. Release it with FreeUpscalerContext.
+func NewUpscalerContextWithOptions(values Options) (UpscalerContext, error) {
 	ctx, err := createPostprocessor("upscaler", newUpscalerCtxFunc, values)
 	return UpscalerContext(ctx), err
 }

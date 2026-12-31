@@ -133,7 +133,7 @@ func TestAssetPattern(t *testing.T) {
 			matches: []string{
 				"sd-master-656-0e4ee04-bin-Darwin-15.7.7-arm64.zip",
 				"sd-master-700-deadbee-bin-Darwin-14.6.1-arm64.zip",
-				"sd-master-addada6-bin-Darwin-macOS-26.7.3-arm64.zip",
+				"sd-master-400a530-bin-Darwin-macOS-26.7.3-arm64.zip",
 			},
 			rejects: []string{
 				"sd-master-656-0e4ee04-bin-Darwin-15.7.7-x86_64.zip",
@@ -143,14 +143,14 @@ func TestAssetPattern(t *testing.T) {
 		{
 			name: "darwin arm64 metal",
 			arch: ARM64, os: Darwin, proc: Metal,
-			matches: []string{"sd-master-addada6-bin-Darwin-macOS-26.7.3-arm64.zip"},
+			matches: []string{"sd-master-400a530-bin-Darwin-macOS-26.7.3-arm64.zip"},
 		},
 		{
 			name: "windows amd64 cpu",
 			arch: AMD64, os: Windows, proc: CPU,
 			matches: []string{
 				"sd-master-656-0e4ee04-bin-win-avx2-x64.zip",
-				"sd-master-addada6-bin-win-cpu-x64.zip",
+				"sd-master-400a530-bin-win-cpu-x64.zip",
 			},
 			rejects: []string{
 				"sd-master-656-0e4ee04-bin-win-cuda12-x64.zip",
@@ -160,42 +160,52 @@ func TestAssetPattern(t *testing.T) {
 		{
 			name: "windows amd64 cuda",
 			arch: AMD64, os: Windows, proc: CUDA,
-			matches: []string{"sd-master-addada6-bin-win-cuda12-x64.zip"},
+			matches: []string{"sd-master-400a530-bin-win-cuda12-x64.zip"},
 			rejects: []string{"sd-master-656-0e4ee04-bin-win-avx2-x64.zip"},
 		},
 		{
 			name: "windows amd64 vulkan",
 			arch: AMD64, os: Windows, proc: Vulkan,
-			matches: []string{"sd-master-addada6-bin-win-vulkan-x64.zip"},
+			matches: []string{"sd-master-400a530-bin-win-vulkan-x64.zip"},
 		},
 		{
 			name: "windows amd64 rocm",
 			arch: AMD64, os: Windows, proc: ROCm,
 			matches: []string{
-				"sd-master-addada6-bin-win-rocm-10.1.0-x64.zip",
+				"sd-master-400a530-bin-win-rocm-10.1.0-x64.zip",
 				"sd-master-656-0e4ee04-bin-win-rocm-7.2.1-x64.zip",
 			},
 		},
 		{
 			name: "linux amd64 cpu",
 			arch: AMD64, os: Linux, proc: CPU,
-			matches: []string{"sd-master-addada6-bin-Linux-Ubuntu-24.04-x86_64.zip"},
+			matches: []string{"sd-master-400a530-bin-Linux-Ubuntu-24.04-x86_64.zip"},
 			rejects: []string{
+				"sd-master-400a530-bin-Linux-Ubuntu-24.04-x86_64-cuda12.zip",
 				"sd-master-656-0e4ee04-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip",
 				"sd-master-656-0e4ee04-bin-Linux-Ubuntu-24.04-x86_64-rocm-7.2.1.zip",
 			},
 		},
 		{
+			name: "linux amd64 cuda",
+			arch: AMD64, os: Linux, proc: CUDA,
+			matches: []string{"sd-master-400a530-bin-Linux-Ubuntu-24.04-x86_64-cuda12.zip"},
+			rejects: []string{
+				"sd-master-400a530-bin-Linux-Ubuntu-24.04-x86_64.zip",
+				"sd-master-400a530-bin-win-cuda12-x64.zip",
+			},
+		},
+		{
 			name: "linux amd64 vulkan",
 			arch: AMD64, os: Linux, proc: Vulkan,
-			matches: []string{"sd-master-addada6-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip"},
+			matches: []string{"sd-master-400a530-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip"},
 			rejects: []string{"sd-master-656-0e4ee04-bin-Linux-Ubuntu-24.04-x86_64.zip"},
 		},
 		{
 			name: "linux amd64 rocm",
 			arch: AMD64, os: Linux, proc: ROCm,
 			matches: []string{
-				"sd-master-addada6-bin-Linux-Ubuntu-24.04-x86_64-rocm-10.1.0.zip",
+				"sd-master-400a530-bin-Linux-Ubuntu-24.04-x86_64-rocm-10.1.0.zip",
 				"sd-master-656-0e4ee04-bin-Linux-Ubuntu-24.04-x86_64-rocm-7.2.1.zip",
 			},
 		},
@@ -252,11 +262,6 @@ func TestAssetPattern(t *testing.T) {
 			wantErr: ErrUnsupportedPlatform,
 		},
 		{
-			name: "linux cuda unsupported",
-			arch: AMD64, os: Linux, proc: CUDA,
-			wantErr: ErrUnknownProcessor,
-		},
-		{
 			name: "linux metal unsupported",
 			arch: AMD64, os: Linux, proc: Metal,
 			wantErr: ErrUnknownProcessor,
@@ -282,13 +287,13 @@ func TestSelectAssetsWindowsCUDA(t *testing.T) {
 	}
 
 	assets := []releaseAsset{
-		{Name: "sd-master-addada6-bin-win-cuda12-x64.zip", DownloadURL: "https://example.com/stable-diffusion.zip"},
+		{Name: "sd-master-400a530-bin-win-cuda12-x64.zip", DownloadURL: "https://example.com/stable-diffusion.zip"},
 		{Name: "cudart-sd-bin-win-cu12-x64.zip", DownloadURL: "https://example.com/cudart.zip"},
-		{Name: "sd-master-addada6-bin-win-cpu-x64.zip", DownloadURL: "https://example.com/cpu.zip"},
+		{Name: "sd-master-400a530-bin-win-cpu-x64.zip", DownloadURL: "https://example.com/cpu.zip"},
 	}
 	want := []releaseAsset{assets[0], assets[1]}
 
-	got, err := selectAssets(assets, pattern, Windows, CUDA, "master-1288-addada6")
+	got, err := selectAssets(assets, pattern, Windows, CUDA, "master-1352-400a530")
 	if err != nil {
 		t.Fatalf("selectAssets: unexpected error: %v", err)
 	}
