@@ -50,6 +50,7 @@ download-stable-diffusion.cpp:
 
 # Regenerate the trusted archive and installed-file hashes when changing
 # download.DefaultSDVersion. This downloads every supported upstream artifact.
+# Example: make generate-library-manifest VERSION=master-1352-400a530
 generate-library-manifest:
 	test -n "$(VERSION)" || (echo "VERSION is required" && exit 1)
 	cd pkg/download && go run generate_manifest.go -version $(VERSION)

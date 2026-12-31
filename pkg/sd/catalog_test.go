@@ -196,6 +196,21 @@ func TestCatalogGeneration(t *testing.T) {
 				}
 			case "wan2.1-t2v-1.3b", "wan2.2-s2v-14b", "fastwan2.2-ti2v-5b":
 				p := catalogVideoParams(t, bundle.Name)
+				if bundle.Name == "wan2.1-t2v-1.3b" {
+					t.Run("dry run", func(t *testing.T) {
+						params := c
+						params.Options = Options{"dry_run": true}
+						ctx, err := NewContext(params)
+						if err != nil {
+							t.Fatal(err)
+						}
+						defer FreeContext(ctx)
+						video, err := GenerateVideoWithInfo(ctx, p)
+						if err != nil || len(video.Frames) != 0 || video.FPS != 0 || video.GenerationInfo != "" {
+							t.Fatalf("dry run: got %d frames at %d fps, error %v", len(video.Frames), video.FPS, err)
+						}
+					})
+				}
 				if bundle.Name == "wan2.2-s2v-14b" {
 					requireMetalExecution(t, nil, "wav2vec2", "t5")
 				}

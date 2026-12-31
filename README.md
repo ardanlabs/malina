@@ -33,15 +33,14 @@ $ go run ./examples/hello "a lovely cat"
 
 Sometimes there are breaking changes to stable-diffusion.cpp that require an update to malina. Here are the known compatible versions:
 
-| stable-diffusion.cpp | malina | Upstream Linux build environment     |
-| -------------------- | ------ | ------------------------------------ |
-| master-1288-addada6  | 1.3.0  | CPU/Vulkan/ROCm: Ubuntu 24.04 builds |
-| master-1288-addada6  | 1.2.9  | CPU/Vulkan/ROCm: Ubuntu 24.04 builds |
-| master-1254-25168e5  | 1.2.8  | CPU/Vulkan/ROCm: Ubuntu 24.04 builds |
-| master-1218-1f84309  | 1.2.7  | CPU/Vulkan/ROCm: Ubuntu 24.04 builds |
+| stable-diffusion.cpp | malina | Upstream Linux build environment              |
+| -------------------- | ------ | --------------------------------------------- |
+| master-1352-400a530  | 1.3.1  | CPU/CUDA 12/Vulkan/ROCm: Ubuntu 24.04 builds |
+| master-1288-addada6  | 1.3.0  | CPU/Vulkan/ROCm: Ubuntu 24.04 builds         |
+| master-1288-addada6  | 1.2.9  | CPU/Vulkan/ROCm: Ubuntu 24.04 builds         |
 
 ```shell
-$ go install github.com/ardanlabs/malina@v1.2.9
+$ go install github.com/ardanlabs/malina@v1.3.1
 $ malina install -u -lib ./lib
 ```
 
@@ -77,7 +76,13 @@ $ malina system
 Malina verifies the downloaded libraries automatically. Use `malina install -u`
 to refresh them after upgrading Malina.
 
-And pull a model bundle from the bundled catalog:
+When reusing a `-lib` directory, `malina install` checks any `-p` or `-os`
+you specify against the installed backend. Use `-u` to switch, for example
+`malina install -lib ./lib -u -p cpu`. Malina removes obsolete libraries
+from the previous backend and stops if one has been modified. Pass `-p`
+when upgrading to a new version to keep a non-default backend.
+
+Then pull a model bundle from the catalog:
 
 ```shell
 $ malina model list
@@ -181,7 +186,7 @@ directory, pass the same `MODELS_DIR` to the Make download and test targets.
 All catalog bundles are ungated. Check `malina model info <name>` for each
 bundle's license before use.
 
-On macOS, upgrade the library before using Malina 1.2.9. Metal now runs
+On macOS, upgrade the library with `malina install -u`. Metal runs
 [batched CFG](https://github.com/leejet/stable-diffusion.cpp/issues/2149) and
 both [Wan S2V encoders](https://github.com/leejet/stable-diffusion.cpp/issues/2629)
 by default. To reproduce the old settings, set `ContextParams.BatchedCFG = false`
@@ -192,6 +197,21 @@ To check model loading before serving requests, call `sd.PreloadModels(ctx)`
 after `sd.NewContext` or `sd.SetContextModelOptions`. It fills the component
 cache without sampling. Use an idle context with `run_once` off. `EagerLoad`
 and the RAM and VRAM budgets still control weight placement.
+
+To estimate memory before generating an image or video, set
+`p.Options = sd.Options{"dry_run": true}` before `sd.NewContext(p)` and run
+the request with its actual dimensions and inputs. Use `sd.SetLogCallback`
+to read the native memory estimates. For upscaling, use
+`sd.NewUpscalerContextWithOptions(sd.Options{"model_path": path, "dry_run": true})`.
+A successful dry run returns no media and no error: `GenerateImage` returns
+the zero image, batches and videos have no images or frames, and `RunDGL`
+returns no tensors. Create a normal context to render the output.
+
+`ContextParams.Options` also accepts `"segmented_compute"` with `"auto"`
+(the default), `"on"` or `"off"`. It overrides `DisableSegmentedCompute`,
+which remains supported. For img2img, set `ImgGenParams.ExtraSampleArgs` to
+`"strength_as_noise_level=true,force_first_sigma=true"` to start at the
+target noise level instead of selecting a fraction of the sampling steps.
 
 Set `ContextParams.AttnType` to `sd.AttnAuto`, `sd.AttnFlash` or `sd.AttnOff`
 to select attention for generation. Diffusion also supports `sd.AttnSage`,
@@ -264,6 +284,12 @@ overrides and a separate audio VAE with no existing bundle role. Both require
 large matching MiniMax-H3 component sets. They remain custom upstream workflows,
 not newly advertised Malina generation bundles.
 
+TAEF2 and Tiny Klein 3 are optional autoencoders for FLUX.2-compatible
+latents, not standalone generation models. Use `ContextParams.TAESDPath`
+with your own weights. The existing Klein bundles retain the full VAE;
+the [Tiny Klein 3 model card](https://huggingface.co/Patil/tiny-flux-klien-3-vae)
+lists its license as `other`.
+
 You can also supply your own `.safetensors` or `.gguf` models and their
 required components through the Go API. Supported families include Stable
 Diffusion, SDXL, SD3, and FLUX, among others supported by the compatible
@@ -279,7 +305,13 @@ for these platforms:
 | ------- | ----- | ----------------------- |
 | macOS   | arm64 | Metal                   |
 | Windows | amd64 | CPU, CUDA, Vulkan, ROCm |
-| Linux   | amd64 | CPU, Vulkan, ROCm       |
+| Linux   | amd64 | CPU, CUDA, Vulkan, ROCm |
+
+Linux defaults to CPU. For NVIDIA GPUs, run `malina install -u -p cuda -lib ./lib`
+and `malina system -lib ./lib`. The Linux CUDA 12 archive includes the runtime
+and cuBLAS. On Windows the installer fetches those DLLs from a second archive
+in the same release. Both require a compatible NVIDIA driver. Vulkan requires
+the system Vulkan loader, and ROCm requires hipBLAS and hipBLASLt on the host.
 
 **Ubuntu 26.04 is the minimum supported Ubuntu release starting with Malina 1.3.0.**
 Upstream builds the libraries on Ubuntu 24.04, but that release's glibc

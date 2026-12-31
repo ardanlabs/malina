@@ -16,9 +16,8 @@ concurrency:
 # so libstable-diffusion.so can resolve its libggml*.so dependencies
 # regardless of the RUNPATH the upstream binary was built with.
 #
-# leejet currently publishes no linux/cuda asset, so these jobs test the CPU
-# build. The primary job excludes model-backed tests; the model-test matrix
-# downloads and caches each advanced fixture independently.
+# Hosted runners use the default CPU build. The primary job excludes
+# model-backed tests; the matrix caches each advanced fixture independently.
 # Test the minimum supported Ubuntu release. On 24.04, the private glibc
 # loaded by dlmopen can crash when Go calls GGML from another OS thread.
 

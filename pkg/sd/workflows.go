@@ -66,7 +66,7 @@ func RefineFaces(ctx Context, image SDImage, params FaceRefinementParams) (SDIma
 	}
 	source := fmt.Sprintf(string(workflow), strconv.Quote(params.ModelPath), strconv.Quote(params.DetectorPath), strconv.Quote(params.Prompt), strconv.Quote(params.NegativePrompt), params.InpaintWidth, params.InpaintHeight, params.Steps, params.Strength, params.CFGScale, params.Seed, params.Confidence, params.InputSize, params.TopK, params.Padding, params.MaskBlur)
 	outputs, err := RunDGL(ctx, source, map[string]SDImage{"image": image})
-	if err != nil {
+	if err != nil || len(outputs) == 0 {
 		return SDImage{}, err
 	}
 	images, err := outputs["image"].Images()
@@ -125,7 +125,7 @@ func GenerateAnimateDiff(ctx Context, params AnimateDiffParams) (VideoGeneration
 	}
 	source := fmt.Sprintf(string(workflow), strconv.Quote(params.ModelPath), strconv.Quote(params.MotionModulePath), strconv.Quote(params.Prompt), params.Width, params.Height, params.Frames, params.Steps, strconv.Quote(params.NegativePrompt), params.Seed, params.CFGScale, params.FPS)
 	outputs, err := RunDGL(ctx, source, nil)
-	if err != nil {
+	if err != nil || len(outputs) == 0 {
 		return VideoGenerationResult{}, err
 	}
 	frames, err := outputs["video"].Images()
@@ -196,7 +196,7 @@ func EditMOSSImage(ctx Context, image SDImage, params MOSSImageEditParams) (SDIm
 	}
 	source := fmt.Sprintf(string(workflow), strconv.Quote(params.DiffusionModelPath), strconv.Quote(params.LLMPath), strconv.Quote(params.LLMVisionPath), strconv.Quote(params.TokenizerPath), strconv.Quote(params.VAEPath), strconv.Quote(params.LoraPath), params.LoraWeight, strconv.Quote(params.Prompt), strconv.Quote(params.NegativePrompt), params.Width, params.Height, params.Steps, params.CFGScale, params.Seed)
 	outputs, err := RunDGL(ctx, source, map[string]SDImage{"image": image})
-	if err != nil {
+	if err != nil || len(outputs) == 0 {
 		return SDImage{}, err
 	}
 	images, err := outputs["result"].Images()
@@ -275,7 +275,7 @@ func upscaleKandinsky(ctx Context, image SDImage, params KandinskyImageSRParams,
 	}
 	source := fmt.Sprintf(string(workflow), strconv.Quote(params.DiffusionModelPath), strconv.Quote(params.VAEPath), params.Scale, timesteps[level])
 	outputs, err := RunDGL(ctx, source, map[string]SDImage{"image": image})
-	if err != nil {
+	if err != nil || len(outputs) == 0 {
 		return SDImage{}, err
 	}
 	images, err := outputs["result"].Images()

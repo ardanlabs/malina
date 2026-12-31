@@ -2,10 +2,7 @@ package download
 
 import "fmt"
 
-// The set of processors that can be used. ROCm is included for AMD GPU
-// targets — leejet/stable-diffusion.cpp ships both Windows and Linux ROCm
-// zips. CUDA is supported on Windows only at the upstream level; Linux/CUDA
-// has no upstream artifact (a future malina-builder will fill that gap).
+// Supported processors. Windows and Linux both ship CUDA and ROCm builds.
 var (
 	CPU    = newProcessor("cpu")
 	CUDA   = newProcessor("cuda")

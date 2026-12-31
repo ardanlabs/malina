@@ -29,7 +29,7 @@ var InstallCmd = &cli.Command{
 		&cli.StringFlag{
 			Name:    "processor",
 			Aliases: []string{"p"},
-			Usage:   "backend to use (cpu, cuda, metal, vulkan, rocm)",
+			Usage:   "backend to use (cpu, cuda, metal, vulkan, rocm); Linux defaults to cpu, use -p cuda for CUDA 12",
 			Value:   "",
 		},
 		&cli.StringFlag{
@@ -85,6 +85,9 @@ func runInstall(c *cli.Context) error {
 
 	if download.AlreadyInstalled(libPath) {
 		report, verifyErr := download.VerifyInstall(c.Context, libPath, version)
+		if verifyErr == nil && (c.IsSet("os") || c.IsSet("processor")) {
+			verifyErr = checkRequestedPlatform(c, libPath)
+		}
 		if verifyErr == nil && report.OK() {
 			fmt.Println("stable-diffusion.cpp", version, "already installed and verified at", libPath)
 			return nil
@@ -113,14 +116,29 @@ func runInstall(c *cli.Context) error {
 	return nil
 }
 
+// checkRequestedPlatform reports whether the installed libraries are the ones
+// asked for with -os and -p. A flag that was not passed is not compared, so a
+// plain `malina install` keeps accepting any verified backend.
+func checkRequestedPlatform(c *cli.Context, libPath string) error {
+	installed, err := download.ReadInstallRecord(libPath)
+	if err != nil {
+		return err
+	}
+	if osInstall := c.String("os"); c.IsSet("os") && osInstall != installed.OS {
+		return fmt.Errorf("%w: installed os %s, requested %s", download.ErrRecordMismatch, installed.OS, osInstall)
+	}
+	if processor := c.String("processor"); processor != "" && processor != installed.Processor {
+		return fmt.Errorf("%w: installed processor %s, requested %s", download.ErrRecordMismatch, installed.Processor, processor)
+	}
+	return nil
+}
+
 // defaultProcessor picks a sensible backend per OS, matching how
 // leejet/stable-diffusion.cpp ships release artifacts. CUDA is auto-
 // selected on Windows when nvidia-smi is on PATH; Vulkan and ROCm are
 // never picked automatically (users opt in with `-p vulkan|rocm`).
 //
-// On Linux, CUDA is intentionally NOT auto-selected because upstream
-// ships no Linux/CUDA asset; users on a CUDA box should pass `-p vulkan`
-// (or `-p rocm` for AMD).
+// Linux keeps CPU as the default. Pass -p cuda to select CUDA 12.
 func defaultProcessor(osInstall string, quiet bool) string {
 	switch osInstall {
 	case "darwin":

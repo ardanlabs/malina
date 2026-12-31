@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -156,7 +157,7 @@ func ReadInstallRecord(libPath string) (InstallRecord, error) {
 
 	var record InstallRecord
 	if err := json.Unmarshal(data, &record); err != nil {
-		return InstallRecord{}, fmt.Errorf("decode install record: %w", err)
+		return InstallRecord{}, fmt.Errorf("%w: decode install record: %w", ErrRecordMismatch, err)
 	}
 	if record.Version != installRecordVersion || record.Tag == "" || len(record.Assets) == 0 {
 		return InstallRecord{}, fmt.Errorf("%w: invalid record", ErrRecordMismatch)
@@ -340,22 +341,22 @@ func verifyRecord(ctx context.Context, libPath string, record InstallRecord) (*V
 	return report, nil
 }
 
-func verifyRecordAssets(record InstallRecord, manifest libraryManifest) error {
+func (manifest libraryManifest) platformAssets(record InstallRecord) ([]releaseAsset, error) {
 	arch, err := ParseArch(record.Arch)
 	if err != nil {
-		return fmt.Errorf("%w: architecture %q", ErrRecordMismatch, record.Arch)
+		return nil, err
 	}
 	osVal, err := ParseOS(record.OS)
 	if err != nil {
-		return fmt.Errorf("%w: operating system %q", ErrRecordMismatch, record.OS)
+		return nil, err
 	}
 	processor, err := ParseProcessor(record.Processor)
 	if err != nil {
-		return fmt.Errorf("%w: processor %q", ErrRecordMismatch, record.Processor)
+		return nil, err
 	}
 	pattern, err := assetPattern(arch, osVal, processor)
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrRecordMismatch, err)
+		return nil, err
 	}
 
 	assets := make([]releaseAsset, 0, len(manifest.Assets))
@@ -368,9 +369,13 @@ func verifyRecordAssets(record InstallRecord, manifest libraryManifest) error {
 			State:  "uploaded",
 		})
 	}
-	expected, err := selectAssets(assets, pattern, osVal, processor, record.Tag)
+	return selectAssets(assets, pattern, osVal, processor, manifest.Tag)
+}
+
+func verifyRecordAssets(record InstallRecord, manifest libraryManifest) error {
+	expected, err := manifest.platformAssets(record)
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrRecordMismatch, err)
+		return fmt.Errorf("%w: %w", ErrRecordMismatch, err)
 	}
 	if len(record.Assets) != len(expected) {
 		return fmt.Errorf("%w: got %d assets, want %d", ErrRecordMismatch, len(record.Assets), len(expected))
@@ -486,6 +491,102 @@ func verifyFiles(ctx context.Context, libPath string, record InstallRecord, mani
 	})
 
 	return &report, nil
+}
+
+// Only remove known paths from the old backend. The on-disk record alone
+// must never decide which filenames we delete, even on a version upgrade.
+func removeStaleLibraries(dir string, current InstallRecord) error {
+	previous, err := ReadInstallRecord(dir)
+	if err != nil {
+		// A fresh install or a repair without a usable record owns no old files.
+		if errors.Is(err, os.ErrNotExist) || errors.Is(err, ErrRecordMismatch) {
+			return nil
+		}
+		return err
+	}
+	if previous.OS == current.OS && previous.Processor == current.Processor {
+		return nil
+	}
+
+	tag, _, err := ParsePinnedVersion(DefaultSDVersion)
+	if err != nil {
+		return err
+	}
+	manifest, ok := trustedManifest(tag)
+	if !ok {
+		return ErrNoFileDigests
+	}
+	assets, err := manifest.platformAssets(previous)
+	if err != nil {
+		return err
+	}
+	// Only consider paths both recorded and known to the embedded manifest.
+	// Use the recorded hashes for older releases, whose binaries differ.
+	files, links := make(map[string]string), make(map[string]string)
+	for _, asset := range previous.Assets {
+		maps.Copy(files, asset.Files)
+		maps.Copy(links, asset.Links)
+	}
+	for _, asset := range current.Assets {
+		for name := range asset.Files {
+			delete(files, name)
+			delete(links, name)
+		}
+		for name := range asset.Links {
+			delete(files, name)
+			delete(links, name)
+		}
+	}
+	for _, asset := range assets {
+		entry := manifest.Assets[asset.Name]
+		for name, digest := range entry.Files {
+			if files[name] == "" {
+				continue
+			}
+			if previous.Tag != tag {
+				digest = files[name]
+			}
+			if err := removeLibrary(filepath.Join(dir, name), digest, false); err != nil {
+				return err
+			}
+		}
+		for name, target := range entry.Links {
+			if links[name] == "" {
+				continue
+			}
+			if previous.Tag != tag {
+				target = links[name]
+			}
+			if err := removeLibrary(filepath.Join(dir, name), target, true); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func removeLibrary(path, want string, link bool) error {
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var got string
+	switch {
+	case link && info.Mode()&os.ModeSymlink != 0:
+		got, err = os.Readlink(path)
+	case !link && info.Mode().IsRegular():
+		got, err = hashFile(path)
+	}
+	if err != nil {
+		return err
+	}
+	if got != want {
+		return fmt.Errorf("%w: refusing to remove modified library %s", ErrRecordMismatch, path)
+	}
+	return os.Remove(path)
 }
 
 func writeInstallRecord(libPath string, record InstallRecord) error {

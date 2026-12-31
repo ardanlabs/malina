@@ -107,6 +107,79 @@ func (f downloadRoundTripper) RoundTrip(r *http.Request) (*http.Response, error)
 	return f(r)
 }
 
+func TestSwitchLibraryBackend(t *testing.T) {
+	const (
+		tag     = "master-999-deadbee"
+		backend = "libggml-vulkan.so"
+		library = "libstable-diffusion.so"
+	)
+	archive := makeZip(t, library, "cpu")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", fmt.Sprint(len(archive)))
+		if r.Method != http.MethodHead {
+			if _, err := w.Write(archive); err != nil {
+				t.Error(err)
+			}
+		}
+	}))
+	defer server.Close()
+	metadata := fmt.Sprintf(`{"tag_name":%q,"assets":[{"id":1,"name":"sd-master-deadbee-bin-Linux-Ubuntu-24.04-x86_64.zip","size":%d,"digest":"sha256:%s","state":"uploaded","browser_download_url":"%s/cpu.zip"}]}`, tag, len(archive), hashBytes(archive), server.URL)
+	old := http.DefaultTransport
+	http.DefaultTransport = downloadRoundTripper(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Host != "api.github.com" {
+			return old.RoundTrip(r)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(metadata))}, nil
+	})
+	t.Cleanup(func() { http.DefaultTransport = old })
+
+	dir := t.TempDir()
+	files := make(map[string]string)
+	for _, name := range []string{library, backend, "notes.txt", "libother.so"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		files[name] = hashBytes([]byte(name))
+	}
+	previous := InstallRecord{
+		Version: installRecordVersion, Tag: "master-998-abc1234", Arch: "amd64", OS: "linux", Processor: "vulkan",
+		Assets: []InstallAsset{{Name: "sd-master-abc1234-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip", Files: files}},
+	}
+	if err := writeInstallRecord(dir, previous); err != nil {
+		t.Fatal(err)
+	}
+
+	// Don't delete a locally modified backend or publish a successful switch.
+	path := filepath.Join(dir, backend)
+	if err := os.WriteFile(path, []byte("changed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := GetWithContext(t.Context(), "amd64", "linux", "cpu", tag, dir, nil); !errors.Is(err, ErrRecordMismatch) {
+		t.Fatalf("modified backend: got %v, want ErrRecordMismatch", err)
+	}
+	if record, err := ReadInstallRecord(dir); err != nil || record.Processor != "vulkan" {
+		t.Fatalf("after failure: got %q, %v, want vulkan", record.Processor, err)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "changed" {
+		t.Fatalf("modified file: got %q, %v, want changed", got, err)
+	}
+
+	if err := os.WriteFile(path, []byte(backend), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := GetWithContext(t.Context(), "amd64", "linux", "cpu", tag, dir, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("old backend: got %v, want it removed", err)
+	}
+	for name, want := range map[string]string{library: "cpu", "notes.txt": "notes.txt", "libother.so": "libother.so"} {
+		if got, err := os.ReadFile(filepath.Join(dir, name)); err != nil || string(got) != want {
+			t.Errorf("%s: got %q, %v, want %q", name, got, err, want)
+		}
+	}
+}
+
 type libraryProgressCheck struct {
 	t    *testing.T
 	want string
@@ -187,6 +260,7 @@ func TestTrustedManifestCoversSupportedMatrix(t *testing.T) {
 		{"windows vulkan", AMD64, Windows, Vulkan, 1},
 		{"windows rocm", AMD64, Windows, ROCm, 1},
 		{"linux cpu", AMD64, Linux, CPU, 1},
+		{"linux cuda", AMD64, Linux, CUDA, 1},
 		{"linux vulkan", AMD64, Linux, Vulkan, 1},
 		{"linux rocm", AMD64, Linux, ROCm, 1},
 	}
@@ -207,6 +281,14 @@ func TestTrustedManifestCoversSupportedMatrix(t *testing.T) {
 				wantFiles := []string{LibraryName(test.os.String())}
 				if asset.Name == "cudart-sd-bin-win-cu12-x64.zip" {
 					wantFiles = []string{"cudart64_12.dll", "cublas64_12.dll", "cublasLt64_12.dll"}
+				}
+				if test.os == Linux && test.processor == CUDA {
+					wantFiles = append(wantFiles, "libggml-cuda.so")
+					for _, name := range []string{"libcudart.so.12", "libcublas.so.12", "libcublasLt.so.12", "libgomp.so.1"} {
+						if len(entry.Files[entry.Links[name]]) != sha256.Size*2 {
+							t.Errorf("asset %q lacks a verified target for %q", asset.Name, name)
+						}
+					}
 				}
 				for _, name := range wantFiles {
 					if len(entry.Files[name]) != sha256.Size*2 {

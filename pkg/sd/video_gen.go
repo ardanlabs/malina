@@ -197,6 +197,7 @@ func GenerateVideoWithFPS(ctx Context, params VideoGenParams) ([]SDImage, Audio,
 }
 
 // GenerateVideoWithInfo returns all native outputs, independently owned by Go.
+// A successful dry run returns the zero result and no error.
 func GenerateVideoWithInfo(ctx Context, params VideoGenParams) (VideoGenerationResult, error) {
 	if ctx == 0 {
 		return VideoGenerationResult{}, errors.New("GenerateVideo: nil context")
@@ -225,7 +226,7 @@ func GenerateVideoWithInfo(ctx Context, params VideoGenParams) (VideoGenerationR
 	}
 	defer resultFreeFunc.Call(nil, unsafe.Pointer(&result))
 	frames, err := resultImages(result)
-	if err != nil {
+	if err != nil || len(frames) == 0 {
 		return VideoGenerationResult{}, err
 	}
 	var raw *cAudio
