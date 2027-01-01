@@ -89,22 +89,41 @@ func TestPreprocessCannyTargetAPI(t *testing.T) {
 	}
 }
 
-func TestConvertWithComponentsLoras(t *testing.T) {
+func TestConvert(t *testing.T) {
 	testSetup(t)
 	dir := t.TempDir()
 	model, lora := filepath.Join(dir, "model.safetensors"), filepath.Join(dir, "lora.safetensors")
 	writeTestSafetensors(t, model, `{"model.diffusion_model.input_blocks.0.0.weight":{"dtype":"F32","shape":[2,2],"data_offsets":[0,16]}}`, []float32{1, 2, 3, 2})
 	writeTestSafetensors(t, lora, `{"lora_unet_input_blocks_0_0.lora_down.weight":{"dtype":"F32","shape":[1,2],"data_offsets":[0,8]},"lora_unet_input_blocks_0_0.lora_up.weight":{"dtype":"F32","shape":[2,1],"data_offsets":[8,16]}}`, []float32{2, 4, 3, 6})
 	for _, tc := range []struct {
-		name  string
-		loras []Lora
-		want  []float32
+		name    string
+		convert func(output string) error
+		want    []float32
 	}{
-		{"plain", nil, []float32{1, 2, 3, 2}}, {"merged", []Lora{{Path: lora, Multiplier: .5}}, []float32{4, 8, 9, 14}},
+		{"single", func(output string) error {
+			return Convert(ConvertParams{InputPath: model, OutputPath: output, OutputType: SDTypeF32})
+		}, []float32{1, 2, 3, 2}},
+		{"components", func(output string) error {
+			return ConvertWithComponents(ComponentConvertParams{ModelPath: model, OutputPath: output, OutputType: SDTypeF32, NThreads: 1})
+		}, []float32{1, 2, 3, 2}},
+		{"merged", func(output string) error {
+			return ConvertWithComponents(ComponentConvertParams{
+				ModelPath:  model,
+				OutputPath: output,
+				OutputType: SDTypeF32,
+				NThreads:   1,
+				Loras:      []Lora{{Path: lora, Multiplier: .5}},
+			})
+		}, []float32{4, 8, 9, 14}},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(tc.name+"/missing_output", func(t *testing.T) {
+			if err := tc.convert(""); err == nil {
+				t.Fatal("empty output path accepted")
+			}
+		})
+		t.Run(tc.name+"/weights", func(t *testing.T) {
 			output := filepath.Join(dir, tc.name+".safetensors")
-			if err := ConvertWithComponents(ComponentConvertParams{ModelPath: model, OutputPath: output, OutputType: SDTypeF32, NThreads: 1, Loras: tc.loras}); err != nil {
+			if err := tc.convert(output); err != nil {
 				t.Fatal(err)
 			}
 			data, err := os.ReadFile(output)

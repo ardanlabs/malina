@@ -194,6 +194,12 @@ func (r *cStringRefs) addPointer(s string) (*byte, error) {
 	if s == "" {
 		return nil, nil
 	}
+	return r.addNonNull(s)
+}
+
+// addNonNull preserves empty strings for native arguments such as
+// tensor_type_rules that upstream converts to std::string without a nil check.
+func (r *cStringRefs) addNonNull(s string) (*byte, error) {
 	p, err := utils.BytePtrFromString(s)
 	if err != nil {
 		return nil, err
