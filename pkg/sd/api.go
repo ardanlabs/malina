@@ -450,11 +450,11 @@ func Convert(params ConvertParams) error {
 	if err != nil {
 		return err
 	}
-	output, err := refs.add(params.OutputPath)
+	output, err := refs.addNonNull(params.OutputPath)
 	if err != nil {
 		return err
 	}
-	rules, err := refs.add(params.TensorTypeRules)
+	rules, err := refs.addNonNull(params.TensorTypeRules)
 	if err != nil {
 		return err
 	}
@@ -474,18 +474,19 @@ func ConvertWithComponents(params ComponentConvertParams) error {
 	}
 	var refs cStringRefs
 	values := make([]uintptr, 0, 8)
-	for _, value := range []string{params.ModelPath, params.ClipLPath, params.ClipGPath, params.T5XXLPath, params.DiffusionModelPath, params.VAEPath, params.OutputPath, params.TensorTypeRules} {
+	for _, value := range []string{params.ModelPath, params.ClipLPath, params.ClipGPath, params.T5XXLPath, params.DiffusionModelPath, params.VAEPath} {
 		ptr, err := refs.add(value)
 		if err != nil {
 			return err
 		}
 		values = append(values, ptr)
 	}
-	// Upstream constructs std::string from tensor_type_rules without a null
-	// check. Unlike optional component paths, empty rules must be non-null.
-	var emptyRules byte
-	if params.TensorTypeRules == "" {
-		values[7] = uintptr(unsafe.Pointer(&emptyRules))
+	for _, value := range []string{params.OutputPath, params.TensorTypeRules} {
+		ptr, err := refs.addNonNull(value)
+		if err != nil {
+			return err
+		}
+		values = append(values, ptr)
 	}
 	typeValue := int32(params.OutputType)
 	convertName := boolToU8(params.ConvertName)
@@ -509,7 +510,6 @@ func ConvertWithComponents(params ComponentConvertParams) error {
 		unsafe.Pointer(&values[7]), unsafe.Pointer(&convertName), unsafe.Pointer(&threads), unsafe.Pointer(&loraPtr), unsafe.Pointer(&loraCount))
 	runtime.KeepAlive(refs.keep)
 	runtime.KeepAlive(loras)
-	runtime.KeepAlive(&emptyRules)
 	if !ok {
 		return errors.New("convert_with_components failed")
 	}
