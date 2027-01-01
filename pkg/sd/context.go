@@ -190,6 +190,18 @@ func (r *cStringRefs) add(s string) (uintptr, error) {
 	return uintptr(unsafe.Pointer(p)), err
 }
 
+// addNonNull passes an empty string as "" instead of null. Upstream constructs
+// std::string from some parameters, such as tensor_type_rules, without a null
+// check, and that aborts the process.
+func (r *cStringRefs) addNonNull(s string) (uintptr, error) {
+	p, err := utils.BytePtrFromString(s)
+	if err != nil {
+		return 0, err
+	}
+	r.keep = append(r.keep, p)
+	return uintptr(unsafe.Pointer(p)), nil
+}
+
 func (r *cStringRefs) addPointer(s string) (*byte, error) {
 	if s == "" {
 		return nil, nil

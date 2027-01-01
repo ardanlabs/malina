@@ -89,6 +89,49 @@ func TestPreprocessCannyTargetAPI(t *testing.T) {
 	}
 }
 
+func TestConvertWithoutTensorTypeRules(t *testing.T) {
+	testSetup(t)
+	dir := t.TempDir()
+	model, output := filepath.Join(dir, "model.safetensors"), filepath.Join(dir, "output.safetensors")
+	weights := []float32{1, 2, 3, 2}
+	writeTestSafetensors(t, model, `{"model.diffusion_model.input_blocks.0.0.weight":{"dtype":"F32","shape":[2,2],"data_offsets":[0,16]}}`, weights)
+	if err := Convert(ConvertParams{InputPath: model, OutputPath: output, OutputType: SDTypeF32}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := binary.Append(nil, binary.LittleEndian, weights)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasSuffix(data, want) {
+		t.Errorf("output does not end with weights %v", weights)
+	}
+}
+
+func TestConvertEmptyOutputPath(t *testing.T) {
+	testSetup(t)
+	model := filepath.Join(t.TempDir(), "model.safetensors")
+	writeTestSafetensors(t, model, `{"model.diffusion_model.input_blocks.0.0.weight":{"dtype":"F32","shape":[2,2],"data_offsets":[0,16]}}`, []float32{1, 2, 3, 2})
+	for _, tc := range []struct {
+		name    string
+		convert func() error
+	}{
+		{"convert", func() error { return Convert(ConvertParams{InputPath: model, OutputType: SDTypeF32}) }},
+		{"components", func() error {
+			return ConvertWithComponents(ComponentConvertParams{ModelPath: model, OutputType: SDTypeF32, NThreads: 1})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.convert(); err == nil {
+				t.Error("empty output path accepted")
+			}
+		})
+	}
+}
+
 func TestConvertWithComponentsLoras(t *testing.T) {
 	testSetup(t)
 	dir := t.TempDir()
