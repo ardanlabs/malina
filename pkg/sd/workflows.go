@@ -297,11 +297,11 @@ func workflowSource(path string, args ...any) (string, error) {
 			continue
 		}
 		if strings.ContainsRune(text, 0) {
-			return "", fmt.Errorf("string %q contains NUL", text)
+			return "", errors.New("workflow string contains NUL")
 		}
 		quoted, err := jsontext.AppendQuote(nil, text)
 		if err != nil {
-			return "", fmt.Errorf("string %q: %w", text, err)
+			return "", fmt.Errorf("quoting workflow string: %w", err)
 		}
 		args[i] = quoted
 	}
