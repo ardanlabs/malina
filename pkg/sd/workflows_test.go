@@ -1,6 +1,7 @@
 package sd
 
 import (
+	"encoding/json/jsontext"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -70,5 +71,30 @@ func TestWorkflowStrings(t *testing.T) {
 				t.Errorf("%s with path %q: got %v, want an error before native execution", name, text, err)
 			}
 		}
+	}
+
+	for _, tc := range []struct {
+		name, path, prompt, negative string
+		invalidUTF8                  bool
+	}{
+		{"prompt", "model", "private-prompt\x00", "", false},
+		{"negative prompt", "model", "", "private-negative\xff", true},
+		{"model path", "/private-model/\xff", "", "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := AnimateDiffParamsInit()
+			p.ModelPath, p.MotionModulePath = tc.path, "motion"
+			p.Prompt, p.NegativePrompt = tc.prompt, tc.negative
+			_, err := GenerateAnimateDiff(ctx, p)
+			if _, native := errors.AsType[*NativeError](err); err == nil || native {
+				t.Fatal("expected a validation error before native execution")
+			}
+			if strings.Contains(err.Error(), "private-") {
+				t.Error("workflow error exposed private input")
+			}
+			if _, ok := errors.AsType[*jsontext.SyntacticError](err); tc.invalidUTF8 && !ok {
+				t.Error("invalid UTF-8 error lost its JSON cause")
+			}
+		})
 	}
 }
