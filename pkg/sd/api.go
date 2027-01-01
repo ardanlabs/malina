@@ -438,6 +438,9 @@ func DeviceMemory(device string) (free, total uint64, err error) {
 
 // Convert converts a checkpoint using stable-diffusion.cpp.
 func Convert(params ConvertParams) error {
+	if params.OutputPath == "" {
+		return errors.New("convert: output path is required")
+	}
 	if convertFunc == (ffi.Fun{}) {
 		return unsupported("convert")
 	}
@@ -450,7 +453,7 @@ func Convert(params ConvertParams) error {
 	if err != nil {
 		return err
 	}
-	output, err := refs.addNonNull(params.OutputPath)
+	output, err := refs.add(params.OutputPath)
 	if err != nil {
 		return err
 	}
@@ -460,33 +463,35 @@ func Convert(params ConvertParams) error {
 	}
 	typeValue := int32(params.OutputType)
 	convertName := boolToU8(params.ConvertName)
-	if !callBool(convertFunc, unsafe.Pointer(&input), unsafe.Pointer(&vae), unsafe.Pointer(&output), unsafe.Pointer(&typeValue), unsafe.Pointer(&rules), unsafe.Pointer(&convertName)) {
+	ok := callBool(convertFunc, unsafe.Pointer(&input), unsafe.Pointer(&vae), unsafe.Pointer(&output), unsafe.Pointer(&typeValue), unsafe.Pointer(&rules), unsafe.Pointer(&convertName))
+	runtime.KeepAlive(refs.keep)
+	if !ok {
 		return errors.New("convert failed")
 	}
-	runtime.KeepAlive(refs.keep)
 	return nil
 }
 
 // ConvertWithComponents converts separate model components into one checkpoint.
 func ConvertWithComponents(params ComponentConvertParams) error {
+	if params.OutputPath == "" {
+		return errors.New("convert with components: output path is required")
+	}
 	if convertComponentsFunc == (ffi.Fun{}) {
 		return unsupported("convert_with_components")
 	}
 	var refs cStringRefs
-	values := make([]uintptr, 0, 8)
-	for _, value := range []string{params.ModelPath, params.ClipLPath, params.ClipGPath, params.T5XXLPath, params.DiffusionModelPath, params.VAEPath} {
-		ptr, err := refs.add(value)
+	paths := [...]string{params.ModelPath, params.ClipLPath, params.ClipGPath, params.T5XXLPath, params.DiffusionModelPath, params.VAEPath, params.OutputPath}
+	var values [len(paths)]uintptr
+	for i, path := range paths {
+		ptr, err := refs.add(path)
 		if err != nil {
 			return err
 		}
-		values = append(values, ptr)
+		values[i] = ptr
 	}
-	for _, value := range []string{params.OutputPath, params.TensorTypeRules} {
-		ptr, err := refs.addNonNull(value)
-		if err != nil {
-			return err
-		}
-		values = append(values, ptr)
+	rules, err := refs.addNonNull(params.TensorTypeRules)
+	if err != nil {
+		return err
 	}
 	typeValue := int32(params.OutputType)
 	convertName := boolToU8(params.ConvertName)
@@ -507,7 +512,7 @@ func ConvertWithComponents(params ComponentConvertParams) error {
 	ok := callBool(convertComponentsFunc,
 		unsafe.Pointer(&values[0]), unsafe.Pointer(&values[1]), unsafe.Pointer(&values[2]), unsafe.Pointer(&values[3]),
 		unsafe.Pointer(&values[4]), unsafe.Pointer(&values[5]), unsafe.Pointer(&values[6]), unsafe.Pointer(&typeValue),
-		unsafe.Pointer(&values[7]), unsafe.Pointer(&convertName), unsafe.Pointer(&threads), unsafe.Pointer(&loraPtr), unsafe.Pointer(&loraCount))
+		unsafe.Pointer(&rules), unsafe.Pointer(&convertName), unsafe.Pointer(&threads), unsafe.Pointer(&loraPtr), unsafe.Pointer(&loraCount))
 	runtime.KeepAlive(refs.keep)
 	runtime.KeepAlive(loras)
 	if !ok {
