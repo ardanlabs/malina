@@ -3,11 +3,12 @@ package sd
 import (
 	"embed"
 	"encoding/binary"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"math"
 	"math/rand/v2"
-	"strconv"
+	"strings"
 )
 
 //go:embed workflows
@@ -60,11 +61,10 @@ func RefineFaces(ctx Context, image SDImage, params FaceRefinementParams) (SDIma
 	if params.Seed < 0 {
 		params.Seed = rand.Int64()
 	}
-	workflow, err := workflowFiles.ReadFile("workflows/adetailer.dgl")
+	source, err := workflowSource("workflows/adetailer.dgl", params.ModelPath, params.DetectorPath, params.Prompt, params.NegativePrompt, params.InpaintWidth, params.InpaintHeight, params.Steps, params.Strength, params.CFGScale, params.Seed, params.Confidence, params.InputSize, params.TopK, params.Padding, params.MaskBlur)
 	if err != nil {
 		return SDImage{}, fmt.Errorf("loading face refinement workflow: %w", err)
 	}
-	source := fmt.Sprintf(string(workflow), strconv.Quote(params.ModelPath), strconv.Quote(params.DetectorPath), strconv.Quote(params.Prompt), strconv.Quote(params.NegativePrompt), params.InpaintWidth, params.InpaintHeight, params.Steps, params.Strength, params.CFGScale, params.Seed, params.Confidence, params.InputSize, params.TopK, params.Padding, params.MaskBlur)
 	outputs, err := RunDGL(ctx, source, map[string]SDImage{"image": image})
 	if err != nil || len(outputs) == 0 {
 		return SDImage{}, err
@@ -119,11 +119,10 @@ func GenerateAnimateDiff(ctx Context, params AnimateDiffParams) (VideoGeneration
 	if params.Seed < 0 {
 		params.Seed = rand.Int64()
 	}
-	workflow, err := workflowFiles.ReadFile("workflows/animatediff.dgl")
+	source, err := workflowSource("workflows/animatediff.dgl", params.ModelPath, params.MotionModulePath, params.Prompt, params.Width, params.Height, params.Frames, params.Steps, params.NegativePrompt, params.Seed, params.CFGScale, params.FPS)
 	if err != nil {
 		return VideoGenerationResult{}, fmt.Errorf("loading AnimateDiff workflow: %w", err)
 	}
-	source := fmt.Sprintf(string(workflow), strconv.Quote(params.ModelPath), strconv.Quote(params.MotionModulePath), strconv.Quote(params.Prompt), params.Width, params.Height, params.Frames, params.Steps, strconv.Quote(params.NegativePrompt), params.Seed, params.CFGScale, params.FPS)
 	outputs, err := RunDGL(ctx, source, nil)
 	if err != nil || len(outputs) == 0 {
 		return VideoGenerationResult{}, err
@@ -190,11 +189,10 @@ func EditMOSSImage(ctx Context, image SDImage, params MOSSImageEditParams) (SDIm
 	if params.Seed < 0 {
 		params.Seed = rand.Int64()
 	}
-	workflow, err := workflowFiles.ReadFile("workflows/moss-image-edit-hq.dgl")
+	source, err := workflowSource("workflows/moss-image-edit-hq.dgl", params.DiffusionModelPath, params.LLMPath, params.LLMVisionPath, params.TokenizerPath, params.VAEPath, params.LoraPath, params.LoraWeight, params.Prompt, params.NegativePrompt, params.Width, params.Height, params.Steps, params.CFGScale, params.Seed)
 	if err != nil {
 		return SDImage{}, fmt.Errorf("loading MOSS image editing workflow: %w", err)
 	}
-	source := fmt.Sprintf(string(workflow), strconv.Quote(params.DiffusionModelPath), strconv.Quote(params.LLMPath), strconv.Quote(params.LLMVisionPath), strconv.Quote(params.TokenizerPath), strconv.Quote(params.VAEPath), strconv.Quote(params.LoraPath), params.LoraWeight, strconv.Quote(params.Prompt), strconv.Quote(params.NegativePrompt), params.Width, params.Height, params.Steps, params.CFGScale, params.Seed)
 	outputs, err := RunDGL(ctx, source, map[string]SDImage{"image": image})
 	if err != nil || len(outputs) == 0 {
 		return SDImage{}, err
@@ -269,11 +267,10 @@ func upscaleKandinsky(ctx Context, image SDImage, params KandinskyImageSRParams,
 	default:
 		return SDImage{}, errors.New("upscale Kandinsky image: scale must be 1, 2 or 4")
 	}
-	workflow, err := workflowFiles.ReadFile(path)
+	source, err := workflowSource(path, params.DiffusionModelPath, params.VAEPath, params.Scale, timesteps[level])
 	if err != nil {
 		return SDImage{}, fmt.Errorf("loading Kandinsky ImageSR workflow: %w", err)
 	}
-	source := fmt.Sprintf(string(workflow), strconv.Quote(params.DiffusionModelPath), strconv.Quote(params.VAEPath), params.Scale, timesteps[level])
 	outputs, err := RunDGL(ctx, source, map[string]SDImage{"image": image})
 	if err != nil || len(outputs) == 0 {
 		return SDImage{}, err
@@ -285,6 +282,30 @@ func upscaleKandinsky(ctx Context, image SDImage, params KandinskyImageSRParams,
 	result := images[0]
 	result.GenerationInfo = source
 	return result, nil
+}
+
+// workflowSource fills in an embedded workflow. DGL strings are JSON literals,
+// so string arguments need JSON escapes: Go's \v, \x1b and \U000e0067 are invalid.
+func workflowSource(path string, args ...any) (string, error) {
+	workflow, err := workflowFiles.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	for i, arg := range args {
+		text, ok := arg.(string)
+		if !ok {
+			continue
+		}
+		if strings.ContainsRune(text, 0) {
+			return "", fmt.Errorf("string %q contains NUL", text)
+		}
+		quoted, err := jsontext.AppendQuote(nil, text)
+		if err != nil {
+			return "", fmt.Errorf("string %q: %w", text, err)
+		}
+		args[i] = quoted
+	}
+	return fmt.Sprintf(string(workflow), args...), nil
 }
 
 func finiteFloat(value float32) bool {
