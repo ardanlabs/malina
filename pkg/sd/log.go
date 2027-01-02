@@ -8,6 +8,7 @@ import (
 	"sync"
 	"unsafe"
 
+	"github.com/ardanlabs/malina/pkg/loader"
 	"github.com/ardanlabs/malina/pkg/utils"
 	"github.com/ebitengine/purego"
 	"github.com/jupiterrider/ffi"
@@ -84,9 +85,9 @@ func installLogCallback() error {
 
 	var nilData uintptr
 	useOutputThread := uint8(1)
-	setLogCallbackFunc.Call(nil, unsafe.Pointer(&logCallbackCode), unsafe.Pointer(&nilData), unsafe.Pointer(&useOutputThread))
+	loader.Call(setLogCallbackFunc, nil, unsafe.Pointer(&logCallbackCode), unsafe.Pointer(&nilData), unsafe.Pointer(&useOutputThread))
 	if ggmlLogSetFunc != (ffi.Fun{}) {
-		ggmlLogSetFunc.Call(nil, unsafe.Pointer(&ggmlLogCode), unsafe.Pointer(&nilData))
+		loader.Call(ggmlLogSetFunc, nil, unsafe.Pointer(&ggmlLogCode), unsafe.Pointer(&nilData))
 	}
 
 	return nil
