@@ -11,7 +11,7 @@ import (
 )
 
 // Before glibc 2.42 the private libc has no ctype tables on threads it did not
-// create, so the first native tolower or strtod called from Go crashed.
+// create, so a native call to isspace on such a thread can crash.
 func TestCallPreparesThread(t *testing.T) {
 	if _, err := purego.Dlsym(purego.RTLD_DEFAULT, "dlmopen"); err != nil {
 		t.Skip("libc lacks linker namespaces")

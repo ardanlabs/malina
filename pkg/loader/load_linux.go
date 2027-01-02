@@ -59,8 +59,8 @@ var namespaceLoader = sync.OnceValues(func() (func(string) (ffi.Lib, error), err
 	}
 
 	// Before 2.42, glibc leaves the ctype tables of a dlmopen'd libc unset on
-	// threads that libc did not create (glibc bug 32483), and the first
-	// tolower or strtod there crashes. Selecting the global locale sets them.
+	// threads that libc did not create (glibc bug 32483). A call to isspace
+	// can then crash. Selecting the global locale sets them.
 	uselocale, err := purego.Dlsym(anchor.Addr, "uselocale")
 	if err != nil {
 		return nil, err
