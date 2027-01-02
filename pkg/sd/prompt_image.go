@@ -7,6 +7,7 @@ import (
 	"sync"
 	"unsafe"
 
+	"github.com/ardanlabs/malina/pkg/loader"
 	"github.com/jupiterrider/ffi"
 )
 
@@ -61,7 +62,7 @@ func SetPromptImageCallback(ctx Context, callback PromptImageCallback) error {
 		code = promptImageCode
 	}
 	data := uintptr(ctx)
-	setPromptImageFunc.Call(nil, unsafe.Pointer(&ctx), unsafe.Pointer(&code), unsafe.Pointer(&data))
+	loader.Call(setPromptImageFunc, nil, unsafe.Pointer(&ctx), unsafe.Pointer(&code), unsafe.Pointer(&data))
 	if previous := promptImageHandlers[ctx]; previous != nil {
 		freeTensor(previous.tensor)
 	}

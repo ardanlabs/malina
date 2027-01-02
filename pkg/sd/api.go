@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unsafe"
 
+	"github.com/ardanlabs/malina/pkg/loader"
 	"github.com/ardanlabs/malina/pkg/utils"
 	"github.com/jupiterrider/ffi"
 )
@@ -73,7 +74,7 @@ func unsupported(name string) error {
 
 func callBool(fn ffi.Fun, args ...any) bool {
 	var result ffi.Arg
-	fn.Call(&result, args...)
+	loader.Call(fn, &result, args...)
 	return byte(result) != 0
 }
 
@@ -82,7 +83,7 @@ func callEnumName(fn ffi.Fun, value int32, name string) (string, error) {
 		return "", unsupported(name)
 	}
 	var ptr *byte
-	fn.Call(unsafe.Pointer(&ptr), unsafe.Pointer(&value))
+	loader.Call(fn, unsafe.Pointer(&ptr), unsafe.Pointer(&value))
 	if ptr == nil {
 		return "", nil
 	}
@@ -98,7 +99,7 @@ func callParseEnum(fn ffi.Fun, value string, name string) (int32, error) {
 		return 0, err
 	}
 	var result ffi.Arg
-	fn.Call(&result, unsafe.Pointer(&ptr))
+	loader.Call(fn, &result, unsafe.Pointer(&ptr))
 	runtime.KeepAlive(ptr)
 	return int32(result), nil
 }
@@ -308,7 +309,7 @@ func CancelGeneration(ctx Context, mode CancelMode) error {
 		return unsupported("sd_cancel_generation")
 	}
 	value := int32(mode)
-	cancelGenerationFunc.Call(nil, unsafe.Pointer(&ctx), unsafe.Pointer(&value))
+	loader.Call(cancelGenerationFunc, nil, unsafe.Pointer(&ctx), unsafe.Pointer(&value))
 	if mode == CancelAll {
 		dgl, err := contextDGL(ctx)
 		if err != nil {
@@ -349,7 +350,7 @@ func ModelVersionName(ctx Context) (string, error) {
 		return "", unsupported("sd_get_model_version_name")
 	}
 	var ptr *byte
-	getModelVersionNameFunc.Call(unsafe.Pointer(&ptr), unsafe.Pointer(&ctx))
+	loader.Call(getModelVersionNameFunc, unsafe.Pointer(&ptr), unsafe.Pointer(&ctx))
 	if ptr == nil {
 		return "", nil
 	}
@@ -362,7 +363,7 @@ func Commit() (string, error) {
 		return "", unsupported("sd_commit")
 	}
 	var ptr *byte
-	commitFunc.Call(unsafe.Pointer(&ptr))
+	loader.Call(commitFunc, unsafe.Pointer(&ptr))
 	if ptr == nil {
 		return "", nil
 	}
@@ -395,7 +396,7 @@ func ListDevices() ([]Device, error) {
 	var nilBuffer *byte
 	var zero uint64
 	var required ffi.Arg
-	listDevicesFunc.Call(&required, unsafe.Pointer(&nilBuffer), unsafe.Pointer(&zero))
+	loader.Call(listDevicesFunc, &required, unsafe.Pointer(&nilBuffer), unsafe.Pointer(&zero))
 	if required == 0 {
 		return nil, nil
 	}
@@ -403,7 +404,7 @@ func ListDevices() ([]Device, error) {
 	ptr := &buffer[0]
 	size := uint64(len(buffer))
 	var written ffi.Arg
-	listDevicesFunc.Call(&written, unsafe.Pointer(&ptr), unsafe.Pointer(&size))
+	loader.Call(listDevicesFunc, &written, unsafe.Pointer(&ptr), unsafe.Pointer(&size))
 	runtime.KeepAlive(buffer)
 
 	lines := strings.Split(strings.TrimSpace(string(buffer[:int(written)])), "\n")
@@ -569,7 +570,7 @@ func SaveImatrix(path string) error {
 	if err != nil {
 		return err
 	}
-	saveImatrixFunc.Call(nil, unsafe.Pointer(&ptr))
+	loader.Call(saveImatrixFunc, nil, unsafe.Pointer(&ptr))
 	runtime.KeepAlive(ptr)
 	return nil
 }
@@ -579,7 +580,7 @@ func EnableImatrixCollection() error {
 	if enableImatrixFunc == (ffi.Fun{}) {
 		return unsupported("enable_imatrix_collection")
 	}
-	enableImatrixFunc.Call(nil)
+	loader.Call(enableImatrixFunc, nil)
 	return nil
 }
 
@@ -588,6 +589,6 @@ func DisableImatrixCollection() error {
 	if disableImatrixFunc == (ffi.Fun{}) {
 		return unsupported("disable_imatrix_collection")
 	}
-	disableImatrixFunc.Call(nil)
+	loader.Call(disableImatrixFunc, nil)
 	return nil
 }

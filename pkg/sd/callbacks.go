@@ -6,6 +6,7 @@ import (
 	"sync"
 	"unsafe"
 
+	"github.com/ardanlabs/malina/pkg/loader"
 	"github.com/jupiterrider/ffi"
 )
 
@@ -151,7 +152,7 @@ func SetBackendEvalCallback(callback BackendEvalCallback) error {
 		callbackCode = backendEvalCallbackCode
 	}
 	var nilData unsafe.Pointer
-	setBackendEvalCallbackFunc.Call(nil, unsafe.Pointer(&callbackCode), unsafe.Pointer(&nilData))
+	loader.Call(setBackendEvalCallbackFunc, nil, unsafe.Pointer(&callbackCode), unsafe.Pointer(&nilData))
 	runtime.KeepAlive(backendEvalCallbackFun)
 	return nil
 }

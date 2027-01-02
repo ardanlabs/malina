@@ -4,6 +4,7 @@ import (
 	"errors"
 	"unsafe"
 
+	"github.com/ardanlabs/malina/pkg/loader"
 	"github.com/ardanlabs/malina/pkg/utils"
 	"github.com/jupiterrider/ffi"
 )
@@ -175,7 +176,7 @@ func FreeContext(ctx Context) {
 	if ctx == 0 {
 		return
 	}
-	freeSDCtxFunc.Call(nil, unsafe.Pointer(&ctx))
+	loader.Call(freeSDCtxFunc, nil, unsafe.Pointer(&ctx))
 	clearPromptImage(ctx)
 	progressMu.Lock()
 	delete(generationProgressHandlers, ctx)

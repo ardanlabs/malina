@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"unsafe"
 
+	"github.com/ardanlabs/malina/pkg/loader"
 	"github.com/jupiterrider/ffi"
 )
 
@@ -80,7 +81,7 @@ func createPostprocessor(purpose string, fn ffi.Fun, values Options) (uintptr, e
 // FreeUpscalerContext releases an upscaler. Zero is ignored.
 func FreeUpscalerContext(ctx UpscalerContext) {
 	if ctx != 0 {
-		freeUpscalerCtxFunc.Call(nil, unsafe.Pointer(&ctx))
+		loader.Call(freeUpscalerCtxFunc, nil, unsafe.Pointer(&ctx))
 		progressMu.Lock()
 		delete(generationProgressHandlers, Context(ctx))
 		delete(generationProgressOptions, Context(ctx))
@@ -104,7 +105,7 @@ func GetUpscaleFactor(ctx UpscalerContext) (int32, error) {
 		return 0, unsupported("sd_upscaler_get_scale")
 	}
 	var result ffi.Arg
-	getUpscaleFactorFunc.Call(&result, unsafe.Pointer(&ctx))
+	loader.Call(getUpscaleFactorFunc, &result, unsafe.Pointer(&ctx))
 	return int32(result), nil
 }
 
@@ -119,7 +120,7 @@ func GetUpscalerModelScale(path string) (int32, error) {
 		return 0, err
 	}
 	var result ffi.Arg
-	getUpscalerScaleFunc.Call(&result, unsafe.Pointer(&p))
+	loader.Call(getUpscalerScaleFunc, &result, unsafe.Pointer(&p))
 	runtime.KeepAlive(refs)
 	return int32(result), nil
 }
@@ -180,7 +181,7 @@ func NewADetailerContext(path string, nThreads int32, backend, paramsBackend str
 // FreeADetailerContext releases a detector. Zero is ignored.
 func FreeADetailerContext(ctx ADetailerContext) {
 	if ctx != 0 {
-		freeADetailerCtxFunc.Call(nil, unsafe.Pointer(&ctx))
+		loader.Call(freeADetailerCtxFunc, nil, unsafe.Pointer(&ctx))
 	}
 }
 

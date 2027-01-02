@@ -3,6 +3,7 @@ package sd
 import (
 	"unsafe"
 
+	"github.com/ardanlabs/malina/pkg/loader"
 	"github.com/ardanlabs/malina/pkg/utils"
 	"github.com/jupiterrider/ffi"
 )
@@ -65,7 +66,7 @@ func loadGGMLBackendFuncs(lib ffi.Lib) {
 // Version returns the stable-diffusion.cpp library version string.
 func Version() string {
 	var ptr *byte
-	versionFunc.Call(unsafe.Pointer(&ptr))
+	loader.Call(versionFunc, unsafe.Pointer(&ptr))
 	if ptr == nil {
 		return ""
 	}
@@ -77,7 +78,7 @@ func Version() string {
 // backend availability).
 func SystemInfo() string {
 	var ptr *byte
-	getSystemInfoFunc.Call(unsafe.Pointer(&ptr))
+	loader.Call(getSystemInfoFunc, unsafe.Pointer(&ptr))
 	if ptr == nil {
 		return ""
 	}
@@ -88,7 +89,7 @@ func SystemInfo() string {
 // stable-diffusion.cpp on the current host.
 func NumPhysicalCores() int32 {
 	var result ffi.Arg
-	getNumPhysicalCoresFunc.Call(unsafe.Pointer(&result))
+	loader.Call(getNumPhysicalCoresFunc, unsafe.Pointer(&result))
 	return int32(result)
 }
 
@@ -106,7 +107,7 @@ func GGMLBackendDeviceCount() int {
 		return -1
 	}
 	var result ffi.Arg
-	ggmlBackendDevCountFunc.Call(unsafe.Pointer(&result))
+	loader.Call(ggmlBackendDevCountFunc, unsafe.Pointer(&result))
 	return int(result)
 }
 
@@ -130,6 +131,6 @@ func ggmlBackendLoadAllFromPath(dirPath string) error {
 	if err != nil {
 		return err
 	}
-	ggmlBackendLoadAllFromPathFunc.Call(nil, unsafe.Pointer(&cpath))
+	loader.Call(ggmlBackendLoadAllFromPathFunc, nil, unsafe.Pointer(&cpath))
 	return nil
 }
